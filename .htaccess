@@ -1,0 +1,38 @@
+Options -Indexes
+DirectoryIndex index.php
+
+RewriteEngine On
+
+# Home: location picker (choose your station)
+RewriteRule ^$ pages/home.php [L,QSA]
+
+# One URL per device (SPEC §5)
+#   Leak Test line: /leaktest → /leaktest/py → /moriawase-pack → /packing
+#   OP1 line:       /op1      → /op1/py      → /subassy
+#   Fabrikasi line: /fabrikasi → /moriawase-pack → /fabrikasi/receive
+RewriteRule ^(leaktest|op1|fabrikasi)/?$ pages/$1.php [L,QSA]
+RewriteRule ^fabrikasi/receive/?$ pages/fabrikasi-receive.php [L,QSA]
+RewriteRule ^leaktest/py/?$ pages/picking-yard.php?station=leak [L,QSA]
+RewriteRule ^op1/py/?$ pages/picking-yard.php?station=op1 [L,QSA]
+RewriteRule ^moriawase-pack/?$ pages/moriawase.php [L,QSA]
+RewriteRule ^subassy/?$ pages/sub-assy.php [L,QSA]
+RewriteRule ^packing/?$ pages/packing.php [L,QSA]
+
+# Old URLs → new ones (bookmarks keep working)
+RewriteCond %{QUERY_STRING} (^|&)station=op1(&|$)
+RewriteCond %{REQUEST_URI} ^(.*/)scan/?$
+RewriteRule ^scan/?$ %1op1? [R=302,L]
+RewriteCond %{REQUEST_URI} ^(.*/)scan/?$
+RewriteRule ^scan/?$ %1leaktest? [R=302,L]
+RewriteCond %{REQUEST_URI} ^(.*/)picking-yard/?$
+RewriteRule ^picking-yard/?$ %1leaktest/py [R=302,L]
+RewriteCond %{REQUEST_URI} ^(.*/)moriawase/?$
+RewriteRule ^moriawase/?$ %1moriawase-pack [R=302,L]
+RewriteCond %{REQUEST_URI} ^(.*/)sub-assy/?$
+RewriteRule ^sub-assy/?$ %1subassy [R=302,L]
+
+# Activity log for supervisors (read-only)
+RewriteRule ^log/?$ pages/log.php [L,QSA]
+
+# Specs and design files are not public
+RewriteRule ^(docs|design)(/|$) - [F,L]

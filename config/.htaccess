@@ -1,0 +1,2 @@
+# Never serve config files over HTTP
+Require all denied

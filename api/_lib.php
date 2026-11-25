@@ -1,0 +1,615 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Shared helpers for all API endpoints (SPEC §4, §6).
+ * Not reachable over HTTP (see api/.htaccess).
+ */
+
+require __DIR__ . '/../config/db.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-App-Version: ' . app_version());   // open pages reload themselves when this changes
+
+set_exception_handler(function (Throwable $e): void {
+    error_log('[e-moriawase] ' . $e);
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'message' => 'Server error. Please try again.']);
+});
+
+// Source stations. 'dest' = where Picking Yard sends (Leak Test / OP1) or, for Fabrikasi, who handles the request.
+// Fabrikasi has no Picking Yard step: Fabrikasi → Moriawase Packing (receive, send back) → Fabrikasi confirms.
+const STATIONS = [
+    'leak' => ['label' => 'Leak Test', 'dest' => 'Moriawase Packing', 'sent_to' => 'Picking Yard & Moriawase Packing'],
+    'op1'  => ['label' => 'OP1',       'dest' => 'Sub Assy',          'sent_to' => 'Picking Yard'],
+    'fab'  => ['label' => 'Fabrikasi', 'dest' => 'Moriawase Packing', 'sent_to' => 'Moriawase Packing'],
+];
+
+// Final confirmation screen → source station. Also the request_logs location of that confirmation.
+const DESTS = [
+    'sub-assy'  => ['station' => 'op1',  'label' => 'Sub Assy'],
+    'packing'   => ['station' => 'leak', 'label' => 'Packing'],
+    'fabrikasi' => ['station' => 'fab',  'label' => 'Fabrikasi'],
+];
+
+// Where Moriawase Packing sends each line's parts (Send to …)
+const MP_TARGET = ['leak' => 'Packing', 'fab' => 'Fabrikasi'];
+
+// A station that only builds certain models: the Item Code must start with this (checked on every request)
+const STATION_MODEL_PREFIX = ['fab' => 'YTG'];
+
+// ---------- response ----------
+
+function json_ok($data = null, string $message = ''): void
+{
+    echo json_encode(['ok' => true, 'data' => $data, 'message' => $message], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function json_fail(string $message, int $status = 422): void
+{
+    http_response_code($status);
+    echo json_encode(['ok' => false, 'message' => $message], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// ---------- input ----------
+
+function require_method(string $method): void
+{
+    if ($_SERVER['REQUEST_METHOD'] !== $method) {
+        header('Allow: ' . $method);
+        json_fail("Method not allowed. Use $method.", 405);
+    }
+}
+
+/** Reads a parameter from query string, form body, or JSON body. */
+/** Decoded JSON request body (empty array when the body isn't JSON). */
+function json_body(): array
+{
+    static $json = null;
+    if ($json === null) {
+        $json = [];
+        if (str_contains($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) {
+            $decoded = json_decode((string)file_get_contents('php://input'), true);
+            $json = is_array($decoded) ? $decoded : [];
+        }
+    }
+    return $json;
+}
+
+function param(string $key, ?string $default = null): ?string
+{
+    $json = json_body();
+    $v = $json[$key] ?? $_POST[$key] ?? $_GET[$key] ?? $default;
+    if ($v === null || is_array($v)) {
+        return $default;
+    }
+    $v = trim((string)$v);
+    return $v === '' ? $default : $v;
+}
+
+function param_id(): int
+{
+    $id = param('id');
+    if ($id === null || !ctype_digit($id)) {
+        json_fail('Invalid request id.');
+    }
+    return (int)$id;
+}
+
+/**
+ * Several request ids at once: JSON {"ids":[1,2]} or form ids[]=1&ids[]=2. Unique, 1..$max, else 422.
+ * Returns null when no `ids` were sent (the caller then uses the single `id`).
+ */
+function param_ids(int $max): ?array
+{
+    $raw = json_body()['ids'] ?? $_POST['ids'] ?? null;
+    if ($raw === null) {
+        return null;
+    }
+    if (!is_array($raw) || !$raw) {
+        json_fail('Select at least one request.');
+    }
+    $ids = [];
+    foreach ($raw as $v) {
+        if (!is_int($v) && !(is_string($v) && ctype_digit($v))) {
+            json_fail('Invalid request id.');
+        }
+        $ids[(int)$v] = (int)$v;
+    }
+    if (count($ids) > $max) {
+        json_fail("You can send at most $max at once.");
+    }
+    return array_values($ids);
+}
+
+/** Operator name. Placeholder until auth is decided (SPEC §8). */
+function operator(): ?string
+{
+    $op = param('operator');
+    return $op === null ? null : mb_substr($op, 0, 50);
+}
+
+// ---------- domain ----------
+
+/**
+ * Looks up S/Ns in the production plan (engine_master.production_plan). Returns cards in assembly_cards shape.
+ * If an S/N appears on several plan dates, the latest plan wins.
+ */
+function plan_cards(array $serials): array
+{
+    try {
+        $pdo = plan_db();
+        if (!$pdo) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($serials), '?'));
+        $st = $pdo->prepare('SELECT serial_number, item_code, sebango, plan_date, seq FROM `' . plan_table() . "`
+                             WHERE serial_number IN ($in) ORDER BY plan_date DESC, id DESC");
+        $st->execute($serials);
+    } catch (PDOException $e) {
+        error_log('[e-moriawase] production plan: ' . $e->getMessage());
+        throw new DomainException('Cannot read the production plan database. Please contact IT.');
+    }
+
+    $cards = [];
+    foreach ($st->fetchAll() as $p) {
+        $sn = strtoupper($p['serial_number']);
+        $cards[$sn] ??= [
+            'serial_no'        => $sn,
+            'item_code'        => $p['item_code'],
+            'model_short'      => null,
+            'sebango'          => $p['sebango'],
+            'plan_date'        => $p['plan_date'],
+            'process_division' => null,
+            'seq'              => $p['seq'],
+            'sales_order'      => null,
+        ];
+    }
+    return array_values($cards);
+}
+
+/**
+ * Barcode model vs card. The barcode carries a shortened model (TF85, TF85MR, TF150NL-PR2) while the
+ * Item Code is longer (TF85MR, TF150NL-PRFM2): they match when the part before "-" of one starts with the other.
+ */
+function model_matches(string $model, array $card): bool
+{
+    if ($card['model_short'] !== null && $model === strtoupper($card['model_short'])) {
+        return true;
+    }
+    $a = explode('-', $model)[0];
+    $b = explode('-', strtoupper($card['item_code']))[0];
+    return strlen($a) >= 3 && (str_starts_with($b, $a) || str_starts_with($a, $b));
+}
+
+/**
+ * Splits a scanned barcode into upper-case parts.
+ * Scanner prefix/suffix symbols around each part are ignored (".TF105N-L G1619K" → "TF105N-L", "G1619K").
+ */
+function barcode_tokens(string $raw): array
+{
+    $tokens = [];
+    foreach (preg_split('/\s+/', strtoupper($raw)) as $t) {
+        // keep inner "-" etc. (TF105N-L), drop symbols at the ends
+        $t = preg_replace('/^[^A-Z0-9]+|[^A-Z0-9]+$/', '', $t);
+        if ($t !== '') {
+            $tokens[] = $t;
+        }
+    }
+    return array_values(array_unique($tokens));
+}
+
+function card_source(): string
+{
+    return (app_config()['CARD_SOURCE'] ?? 'barcode') === 'master' ? 'master' : 'barcode';
+}
+
+/**
+ * Barcode mode only accepts the Assembly Card barcode that starts with this prefix (".TF105N-L G1618K").
+ * The card's other barcodes ("TF85 G1643J", S/N only, Sales Order) are rejected. '' = accept any.
+ */
+function barcode_prefix(): string
+{
+    return (string)(app_config()['BARCODE_PREFIX'] ?? '.');
+}
+
+/**
+ * CARD_SOURCE = barcode: the card is built from the Model + S/N barcode alone (".TF105N-L G1618K").
+ * Sebango, Plan Date, Seq etc. are unknown (null).
+ */
+function card_from_barcode(array $tokens, string $raw): ?array
+{
+    $prefix = barcode_prefix();
+    $example = $prefix . 'TF105N-L G1618K';
+    if ($prefix !== '' && !str_starts_with(trim($raw), $prefix)) {
+        throw new DomainException("Wrong barcode. Scan the Model + S/N barcode that starts with \"$prefix\" (e.g. $example).");
+    }
+    if (count($tokens) !== 2) {
+        throw new DomainException("Scan the Model + S/N barcode on the Assembly Card (e.g. $example).");
+    }
+    [$model, $sn] = $tokens;
+    if (!preg_match('/^[A-Z][A-Z0-9-]{1,39}$/', $model) || !preg_match('/^(?=.*\d)[A-Z0-9]{4,20}$/', $sn)) {
+        return null;
+    }
+    return [
+        'serial_no'        => $sn,
+        'item_code'        => $model,
+        'model_short'      => $model,
+        'sebango'          => null,
+        'plan_date'        => null,
+        'process_division' => null,
+        'seq'              => null,
+        'sales_order'      => null,
+    ];
+}
+
+/** "O901 / G1643J" in messages, or "TF85MR / G1643J" when there is no Sebango (barcode mode). */
+function part_tag(array $r): string
+{
+    return ($r['sebango'] ?: $r['item_code']) . ' / ' . $r['serial_no'];
+}
+
+/**
+ * Reads an Assembly Card barcode and returns the card data, or null if not recognized.
+ * CARD_SOURCE = barcode: Model + S/N barcode only, no master (see card_from_barcode()).
+ * CARD_SOURCE = master: accepts Serial, Model + Serial or Sales Order; looks up the production plan first,
+ * then the assembly_cards table (manual CSV import, also the only source with Sales Order).
+ * Throws DomainException when the barcode is ambiguous or contradicts the data.
+ */
+function lookup_card(PDO $pdo, string $raw): ?array
+{
+    $tokens = barcode_tokens($raw);
+    if (!$tokens) {
+        return null;
+    }
+    if (card_source() === 'barcode') {
+        return card_from_barcode($tokens, $raw);
+    }
+    $text = implode(' ', $tokens);
+
+    // 1) a token is a serial number in the production plan
+    $cards = plan_cards($tokens);
+
+    // 2) ... or in the assembly_cards table
+    if (!$cards) {
+        $in = implode(',', array_fill(0, count($tokens), '?'));
+        $st = $pdo->prepare("SELECT * FROM assembly_cards WHERE serial_no IN ($in)");
+        $st->execute($tokens);
+        $cards = $st->fetchAll();
+    }
+
+    // 3) the whole text is a sales order (assembly_cards only)
+    if (!$cards) {
+        $st = $pdo->prepare('SELECT * FROM assembly_cards WHERE sales_order = ?');
+        $st->execute([$text]);
+        $cards = $st->fetchAll();
+    }
+
+    if (!$cards) {
+        return null;
+    }
+    if (count($cards) > 1) {
+        throw new DomainException('Barcode matches more than one card. Scan the Serial barcode instead.');
+    }
+    $card = $cards[0];
+
+    // Model + Serial barcode: the model must fit the card, so a wrong card is caught.
+    $others = array_diff($tokens, [$card['serial_no']]);
+    if ($others && count($tokens) === 2) {
+        $model = reset($others);
+        if (!model_matches($model, $card)) {
+            throw new DomainException("Model $model on barcode does not match S/N {$card['serial_no']} ({$card['item_code']}).");
+        }
+    }
+
+    return $card;
+}
+
+/**
+ * Where the part currently is (SPEC §4). "" = sent on to its destination (can be confirmed there).
+ * Leak Test: Picking Yard → Moriawase Packing (receive, then Send to Packing) → Packing.
+ */
+function location_of(array $r): string
+{
+    if ($r['station'] === 'fab') {
+        // Fabrikasi line has no Picking Yard: the part is at Moriawase until Moriawase sends it back
+        return $r['mp_status'] === 'dikirim' ? '' : 'Moriawase Packing';
+    }
+    if ($r['py_status'] !== 'dikirim') {
+        return 'Picking Yard';
+    }
+    if ($r['station'] === 'leak' && $r['mp_status'] !== 'dikirim') {
+        return 'Moriawase Packing';
+    }
+    return '';
+}
+
+/**
+ * Stage of each hand-over, as shown on the screens (SPEC §4):
+ *  py_stage   (Picking Yard):  waiting → delivery (sent) → delivered (received by Moriawase / Sub Assy)
+ *  mp_stage   (Moriawase, Leak Test + Fabrikasi): in_progress → ready → sent
+ *             Leak Test: in_progress = own parts not prepared and/or Picking Yard parts not received yet
+ *                        (two parallel tasks); ready = both done → Send to Packing
+ *             Fabrikasi: in_progress = parts not prepared yet; ready = prepared → Send to Fabrikasi
+ *                        (no parts arrive at Moriawase on this line, so there is no Receive step)
+ *  py_stage is null for Fabrikasi (no Picking Yard).
+ *  dest_stage (Packing / Sub Assy): upstream (not sent on yet, hidden there) → delivery → delivered
+ */
+function py_stage(array $r): ?string
+{
+    if ($r['station'] === 'fab') {
+        return null;
+    }
+    if ($r['py_status'] !== 'dikirim') {
+        return 'waiting';
+    }
+    $got = $r['station'] === 'leak' ? in_array($r['mp_status'], ['diterima', 'dikirim'], true) : $r['dest_status'] === 'diterima';
+    return $got ? 'delivered' : 'delivery';
+}
+
+function mp_stage(array $r): ?string
+{
+    if (!isset(MP_TARGET[$r['station']])) {
+        return null;
+    }
+    if ($r['mp_status'] === 'dikirim') {
+        return 'sent';
+    }
+    if ($r['station'] === 'fab') {
+        return $r['mp_prep_status'] === 'siap' ? 'ready' : 'in_progress';
+    }
+    return $r['mp_status'] === 'diterima' && $r['mp_prep_status'] === 'siap' ? 'ready' : 'in_progress';
+}
+
+function dest_stage(array $r): string
+{
+    if ($r['dest_status'] === 'diterima') {
+        return 'delivered';
+    }
+    return location_of($r) === '' ? 'delivery' : 'upstream';
+}
+
+function fetch_request(PDO $pdo, int $id, bool $lock = false): ?array
+{
+    $st = $pdo->prepare('SELECT * FROM requests WHERE id = ?' . ($lock ? ' FOR UPDATE' : ''));
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+function hm(?string $dt): string
+{
+    return $dt ? substr($dt, 11, 5) : '';
+}
+
+/** For messages: "13:31" when it happened today, "19-Nov 13:31" when on an earlier day. */
+function when_text(?string $dt): string
+{
+    if (!$dt) {
+        return '';
+    }
+    return substr($dt, 0, 10) === date('Y-m-d') ? hm($dt) : date('d-M', strtotime($dt)) . ' ' . hm($dt);
+}
+
+/** "2026-07-16" → "16-Jul-2026"; null (no master) → null */
+function date_label(?string $d): ?string
+{
+    return $d ? date('d-M-Y', strtotime($d)) : null;
+}
+
+/** Card row → API shape */
+function format_card(array $c, string $raw = ''): array
+{
+    return [
+        'serial_no'        => $c['serial_no'],
+        'item_code'        => $c['item_code'],
+        'model_short'      => $c['model_short'],
+        'sebango'          => $c['sebango'],
+        'plan_date'        => $c['plan_date'],
+        'plan_date_label'  => date_label($c['plan_date']),
+        'process_division' => $c['process_division'],
+        'seq'              => $c['seq'] === null ? null : (int)$c['seq'],
+        'sales_order'      => $c['sales_order'],
+        'barcode_raw'      => $raw,
+    ];
+}
+
+/** Request row → API shape */
+function format_request(array $r): array
+{
+    $s = STATIONS[$r['station']];
+    return [
+        'id'                => (int)$r['id'],
+        'station'           => $r['station'],
+        'station_label'     => $s['label'],
+        'dest_label'        => $s['dest'],
+        'mp_target'         => MP_TARGET[$r['station']] ?? null,   // Moriawase sends to: Packing / Fabrikasi
+        'serial_no'         => $r['serial_no'],
+        'item_code'         => $r['item_code'],
+        'sebango'           => $r['sebango'],
+        'plan_date'         => $r['plan_date'],
+        'plan_date_label'   => date_label($r['plan_date']),
+        'requested_at'      => $r['requested_at'],
+        'requested_time'    => hm($r['requested_at']),
+        'requested_by'      => $r['requested_by'],
+        'py_status'         => $r['py_status'],
+        'py_sent_at'        => $r['py_sent_at'],
+        'py_sent_time'      => hm($r['py_sent_at']),
+        'mp_status'         => $r['mp_status'],
+        'mp_received_at'    => $r['mp_received_at'],
+        'mp_received_time'  => hm($r['mp_received_at']),
+        'mp_prep_status'    => $r['mp_prep_status'],
+        'mp_prepared_at'    => $r['mp_prepared_at'],
+        'mp_prepared_time'  => hm($r['mp_prepared_at']),
+        'mp_sent_at'        => $r['mp_sent_at'],
+        'mp_sent_time'      => hm($r['mp_sent_at']),
+        'dest_status'       => $r['dest_status'],
+        'dest_confirmed_at' => $r['dest_confirmed_at'],
+        'dest_confirmed_time' => hm($r['dest_confirmed_at']),
+        'location'          => location_of($r),
+        'py_stage'          => py_stage($r),
+        'mp_stage'          => mp_stage($r),
+        'dest_stage'        => dest_stage($r),
+    ];
+}
+
+/** Writes one row to request_logs (SPEC §4 rule 5). */
+function log_action(PDO $pdo, string $location, string $action, string $result, ?string $message = null,
+                    ?int $requestId = null, ?string $barcode = null): void
+{
+    $st = $pdo->prepare('INSERT INTO request_logs (request_id, location, action, result, message, barcode_raw, operator)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)');
+    $st->execute([
+        $requestId,
+        $location,
+        $action,
+        $result,
+        $message === null ? null : mb_substr($message, 0, 255),
+        $barcode === null ? null : mb_substr($barcode, 0, 100),
+        operator(),
+    ]);
+}
+
+/** Logs a rejection (outside any open transaction) and returns 422. */
+function reject(PDO $pdo, string $location, string $action, string $message, ?int $requestId = null, ?string $barcode = null): void
+{
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    log_action($pdo, $location, $action, 'rejected', $message, $requestId, $barcode);
+    json_fail($message);
+}
+
+// ---------- shared actions (used by several endpoints) ----------
+
+/**
+ * Rule 1: create a request from a scan at Leak Test / OP1 / Fabrikasi.
+ * Rejects (422 + log) an unknown barcode or an S/N already requested from the same station.
+ * @return array{0: array, 1: string}  [request row, message]
+ */
+function create_request(PDO $pdo, string $station, ?string $barcode): array
+{
+    if ($barcode === null) {
+        reject($pdo, $station, 'create', 'Scan or type a barcode first.');
+    }
+    try {
+        $card = lookup_card($pdo, $barcode);
+    } catch (DomainException $e) {
+        reject($pdo, $station, 'create', $e->getMessage(), null, $barcode);
+    }
+    if (!$card) {
+        reject($pdo, $station, 'create', 'Barcode not recognized. Scan the Assembly Card barcode again.', null, $barcode);
+    }
+
+    $label = STATIONS[$station]['label'];
+    $prefix = STATION_MODEL_PREFIX[$station] ?? null;
+    if ($prefix !== null && !str_starts_with(strtoupper($card['item_code']), $prefix)) {
+        reject($pdo, $station, 'create',
+            "$label only accepts $prefix models — {$card['item_code']} S/N {$card['serial_no']} is not a $prefix model.", null, $barcode);
+    }
+    $dupMsg = "S/N {$card['serial_no']} has already been requested from $label.";
+
+    $st = $pdo->prepare('SELECT id FROM requests WHERE station = ? AND serial_no = ?');
+    $st->execute([$station, $card['serial_no']]);
+    if ($id = $st->fetchColumn()) {
+        reject($pdo, $station, 'create', $dupMsg, (int)$id, $barcode);
+    }
+
+    try {
+        $st = $pdo->prepare('INSERT INTO requests
+            (station, serial_no, item_code, sebango, plan_date, barcode_raw, requested_by, mp_status, mp_prep_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $st->execute([
+            $station,
+            $card['serial_no'],
+            $card['item_code'],
+            $card['sebango'],
+            $card['plan_date'],
+            mb_substr($barcode, 0, 100),
+            operator(),
+            isset(MP_TARGET[$station]) ? 'menunggu' : null,   // Leak Test: PY parts not received yet; Fabrikasi: not sent yet
+            isset(MP_TARGET[$station]) ? 'belum' : null,      // Leak Test + Fabrikasi: Moriawase prepares its own parts
+        ]);
+    } catch (PDOException $e) {
+        // Two tablets scanning the same card at the same moment: the unique key wins.
+        if ($e->getCode() === '23000') {
+            reject($pdo, $station, 'create', $dupMsg, null, $barcode);
+        }
+        throw $e;
+    }
+
+    $id = (int)$pdo->lastInsertId();
+    $msg = 'Request ' . part_tag($card) . " from $label sent to " . STATIONS[$station]['sent_to'] . '.';
+    log_action($pdo, $station, 'create', 'ok', $msg, $id, $barcode);
+    return [format_request(fetch_request($pdo, $id)), $msg];
+}
+
+/**
+ * Rule 4: confirm receipt at the final station (Sub Assy / Packing / Fabrikasi), by barcode or by request id.
+ *  - find request with the same S/N from the matching station, and a compatible model (TF85 ≈ TF85MR)
+ *  - not found        → "has no request from {station} yet"
+ *  - location != ""   → "Model X S/N Y is still at {location} — cannot be confirmed at {dest} yet."
+ *  - already received → "already confirmed received ({time})"
+ * @return array{0: array, 1: string}  [request row, message]
+ */
+function confirm_request(PDO $pdo, string $dest, ?string $barcode, ?int $id): array
+{
+    $station = DESTS[$dest]['station'];
+    $place = DESTS[$dest]['label'];
+    $srcLabel = STATIONS[$station]['label'];
+
+    $pdo->beginTransaction();
+    if ($barcode !== null) {
+        try {
+            $card = lookup_card($pdo, $barcode);
+        } catch (DomainException $e) {
+            reject($pdo, $dest, 'confirm', $e->getMessage(), null, $barcode);
+        }
+        if (!$card) {
+            reject($pdo, $dest, 'confirm', 'Barcode not recognized. Scan the Assembly Card again.', null, $barcode);
+        }
+        $tag = "Model {$card['item_code']} S/N {$card['serial_no']}";
+        // Find by S/N, then check the model. Barcodes of the same card can carry a shorter or longer model
+        // (TF85 vs TF85MR), so the model must be compatible rather than identical.
+        $st = $pdo->prepare('SELECT * FROM requests WHERE station = ? AND serial_no = ? FOR UPDATE');
+        $st->execute([$station, $card['serial_no']]);
+        $r = $st->fetch();
+        if (!$r) {
+            reject($pdo, $dest, 'confirm', "$tag has no request from $srcLabel yet.", null, $barcode);
+        }
+        if ($card['item_code'] !== $r['item_code']
+            && !model_matches($card['item_code'], ['model_short' => null, 'item_code' => $r['item_code']])) {
+            reject($pdo, $dest, 'confirm',
+                "$tag does not match the request from $srcLabel (Model {$r['item_code']} S/N {$r['serial_no']}).",
+                (int)$r['id'], $barcode);
+        }
+    } elseif ($id !== null) {
+        $r = fetch_request($pdo, $id, true);
+        if (!$r || $r['station'] !== $station) {
+            reject($pdo, $dest, 'confirm', "Request not found for $place.", $r ? $id : null);
+        }
+    } else {
+        $pdo->rollBack();
+        json_fail('Scan the Assembly Card barcode first.');
+    }
+
+    $id = (int)$r['id'];
+    $tag = "Model {$r['item_code']} S/N {$r['serial_no']}";
+    $loc = location_of($r);
+    if ($loc !== '') {
+        reject($pdo, $dest, 'confirm', "$tag is still at $loc — cannot be confirmed at $place yet.", $id, $barcode);
+    }
+    if ($r['dest_status'] === 'diterima') {
+        reject($pdo, $dest, 'confirm', "$tag was already confirmed received (" . when_text($r['dest_confirmed_at']) . ').', $id, $barcode);
+    }
+
+    $pdo->prepare("UPDATE requests SET dest_status = 'diterima', dest_confirmed_at = NOW(), dest_confirmed_by = ? WHERE id = ?")
+        ->execute([operator(), $id]);
+    $pdo->commit();
+
+    $msg = "$tag confirmed received at $place.";
+    log_action($pdo, $dest, 'confirm', 'ok', $msg, $id, $barcode);
+    return [format_request(fetch_request($pdo, $id)), $msg];
+}

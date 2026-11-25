@@ -1,0 +1,4 @@
+# Layout/partials (_*.php) are include-only
+<FilesMatch "^_">
+    Require all denied
+</FilesMatch>

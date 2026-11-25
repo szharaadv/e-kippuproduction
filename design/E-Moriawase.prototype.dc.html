@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>E-Moriawase</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F7F8}
+a{color:#111113}a:hover{color:#3F3F46}
+input::placeholder{color:#8A8A93}
+input:focus{outline:none}
+button:focus-visible{outline:2px solid #111113;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F7F7F8; font-family: 'Inter', system-ui, sans-serif; color: #111113; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased">
+
+<sc-if value="{{isStation}}" hint-placeholder-val="{{ false }}">
+<header style="background: #FFFFFF; border-bottom: 1px solid #EAEAEC">
+<div style="max-width: 1440px; margin: 0 auto; box-sizing: border-box; padding: 0 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; min-height: 64px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 10px; height: 10px; border-radius: 3px; background: {{accent}}"></span>
+<span style="font-size: 16px; font-weight: 700; letter-spacing: -0.01em">E-Moriawase</span>
+</div>
+<span style="font-size: 13px; color: #6E6E76">Shift [SHIFT] · [NAMA OPERATOR]</span>
+</div>
+</header>
+</sc-if>
+
+<sc-if value="{{isTabs}}" hint-placeholder-val="{{ false }}">
+<header style="background: #FFFFFF; border-bottom: 1px solid #EAEAEC">
+<div style="max-width: 1440px; margin: 0 auto; box-sizing: border-box; padding: 0 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; min-height: 64px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 10px; height: 10px; border-radius: 3px; background: {{accent}}"></span>
+<span style="font-size: 16px; font-weight: 700; letter-spacing: -0.01em">E-Moriawase</span>
+</div>
+<nav aria-label="Layar (demo)" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto">
+<sc-for list="{{screens}}" as="sc" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{sc.pressed}}" onClick="{{sc.pick}}" style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; font-family: inherit; font-size: 14px; cursor: pointer; font-weight: {{sc.weight}}; color: {{sc.fg}}; box-shadow: inset 0 -2px 0 {{sc.line}}">{{sc.label}}</button>
+</sc-for>
+</nav>
+<span style="font-size: 13px; color: #6E6E76">Shift [SHIFT] · [NAMA OPERATOR]</span>
+</div>
+</header>
+</sc-if>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+<sc-if value="{{isSide}}" hint-placeholder-val="{{ true }}">
+<aside style="flex: 1 1 248px; box-sizing: border-box; background: #FFFFFF; border-right: 1px solid #EAEAEC; padding: 24px 16px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 12px">
+<span style="width: 10px; height: 10px; border-radius: 3px; background: {{accent}}"></span>
+<span style="font-size: 16px; font-weight: 700; letter-spacing: -0.01em">E-Moriawase</span>
+</div>
+<nav aria-label="Station" style="display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0 0 6px; padding: 0 12px; font-size: 12px; font-weight: 500; color: #6E6E76">Station</p>
+<sc-for list="{{screens}}" as="sc" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{sc.pressed}}" onClick="{{sc.pick}}" style="width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; display: flex; align-items: center; gap: 10px; text-align: left; font-family: inherit; font-size: 14px; cursor: pointer; background: {{sc.sideBg}}; color: {{sc.fg}}; font-weight: {{sc.weight}}">
+<span style="width: 6px; height: 6px; border-radius: 50%; flex: none; background: {{sc.mark}}"></span>
+<span style="flex: 1">{{sc.label}}</span>
+<sc-if value="{{sc.hasCount}}" hint-placeholder-val="{{ false }}">
+<span style="min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #111113; color: #FFFFFF; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">{{sc.count}}</span>
+</sc-if>
+</button>
+</sc-for>
+</nav>
+<div style="margin-top: auto; padding: 16px 12px 0; border-top: 1px solid #F0F0F2; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 600">[NAMA OPERATOR]</span>
+<span style="font-size: 13px; color: #6E6E76">Shift [SHIFT]</span>
+</div>
+</aside>
+</sc-if>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<div style="width: 100%; max-width: 1440px; box-sizing: border-box; margin: 0 auto; padding: 32px 32px 0; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">{{screenLabel}}</h1>
+<ol aria-label="Alur proses" style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px">
+<sc-for list="{{flow}}" as="f" hint-placeholder-count="3">
+<sc-if value="{{f.arrow}}" hint-placeholder-val="{{ false }}">
+<li aria-hidden="true" style="color: #A1A1AA">→</li>
+</sc-if>
+<li style="{{f.style}}">{{f.label}}</li>
+</sc-for>
+</ol>
+</div>
+<sc-if value="{{isScan}}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Station" style="display: flex; gap: 2px; padding: 3px; background: #EFEFF1; border-radius: 10px">
+<sc-for list="{{stations}}" as="s" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{s.pressed}}" onClick="{{s.pick}}" style="min-height: 44px; min-width: 112px; padding: 0 16px; border-radius: 8px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid {{s.border}}; background: {{s.bg}}; color: {{s.fg}}">{{s.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{hasFlash}}" hint-placeholder-val="{{ false }}">
+<div style="width: 100%; max-width: 1440px; box-sizing: border-box; margin: 0 auto; padding: 20px 32px 0">
+<div role="status" style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 12px; padding: 12px 16px; font-size: 14px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #16A34A; flex: none"></span>
+<span>{{flash}}</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isScan}}" hint-placeholder-val="{{ true }}">
+<main style="width: 100%; max-width: 1440px; box-sizing: border-box; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<section style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<div style="background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<label for="scan-input" style="font-size: 14px; font-weight: 600">Scan Assembly Card</label>
+<span style="font-size: 13px; color: #6E6E76">Dikirim ke {{sendTo}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<div style="flex: 1 1 320px; display: flex; align-items: center; gap: 12px; border: 1px solid #D4D4D8; border-radius: 12px; padding: 0 16px; background: #FFFFFF">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"></path></svg>
+<input id="scan-input" type="text" value="{{input}}" onChange="{{onInput}}" onKeyDown="{{onKey}}" placeholder="Scan barcode…" autocomplete="off" style="flex: 1; min-width: 0; border: 0; background: transparent; font-family: 'JetBrains Mono', monospace; font-size: 18px; padding: 16px 0; color: #111113">
+</div>
+<button type="button" onClick="{{submitScan}}" style="min-height: 56px; padding: 0 22px; border: 0; border-radius: 12px; background: #111113; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Cari</button>
+<button type="button" onClick="{{demoScan}}" style="min-height: 56px; padding: 0 18px; border: 1px solid #E4E4E7; border-radius: 12px; background: #FFFFFF; color: #3F3F46; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Simulasi scan</button>
+</div>
+<sc-if value="{{hasError}}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #B91C1C">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #DC2626; flex: none"></span>
+<span>{{error}}</span>
+</p>
+</sc-if>
+</div>
+
+<sc-if value="{{noCard}}" hint-placeholder-val="{{ true }}">
+<div style="border: 1px dashed #D4D4D8; border-radius: 16px; padding: 56px 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
+<p style="margin: 0; font-size: 15px; font-weight: 600">Belum ada kartu</p>
+<p style="margin: 0; font-size: 14px; color: #6E6E76; max-width: 380px">Scan barcode di Assembly Card. Item Code, Sebango dan Plan Date muncul di sini.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{hasCard}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="font-size: 12px; font-weight: 500; color: #6E6E76">Item Code</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 40px; font-weight: 600; letter-spacing: -0.02em; line-height: 1">{{card.itemCode}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-end">
+<span style="font-size: 12px; font-weight: 500; color: #6E6E76">Sebango</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 40px; font-weight: 600; line-height: 1; color: {{accent}}">{{card.sebango}}</span>
+</div>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 24px; padding-top: 20px; border-top: 1px solid #F0F0F2">
+<div style="display: flex; flex-direction: column; gap: 4px"><dt style="font-size: 12px; color: #6E6E76">Plan Date</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600">{{card.planDate}}</dd></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><dt style="font-size: 12px; color: #6E6E76">Serial No.</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600">{{card.sn}}</dd></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><dt style="font-size: 12px; color: #6E6E76">Seq</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600">{{card.seq}}</dd></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><dt style="font-size: 12px; color: #6E6E76">Process Division</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 15px">{{card.division}}</dd></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><dt style="font-size: 12px; color: #6E6E76">Sales Order #</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 15px">{{card.salesOrder}}</dd></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><dt style="font-size: 12px; color: #6E6E76">Barcode</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 15px; overflow-wrap: anywhere">{{card.raw}}</dd></div>
+</dl>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{sendRequest}}" style="flex: 1 1 280px; min-height: 56px; border: 0; border-radius: 12px; background: #111113; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">{{sendLabel}}</button>
+<button type="button" onClick="{{clearCard}}" style="flex: 0 1 140px; min-height: 56px; border: 1px solid #E4E4E7; border-radius: 12px; background: #FFFFFF; color: #3F3F46; font-family: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Batal</button>
+</div>
+</div>
+</sc-if>
+
+</section>
+
+<aside style="flex: 1 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px; display: flex; flex-direction: column">
+<div style="padding: 20px 20px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Request hari ini</h2>
+<div role="group" aria-label="Filter station" style="display: flex; gap: 4px">
+<sc-for list="{{filters}}" as="ft" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{ft.pressed}}" onClick="{{ft.pick}}" style="min-height: 36px; padding: 0 12px; border-radius: 999px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid {{ft.border}}; background: {{ft.bg}}; color: {{ft.fg}}">{{ft.label}}</button>
+</sc-for>
+</div>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0 8px 8px; display: flex; flex-direction: column">
+<sc-for list="{{scanList}}" as="r" hint-placeholder-count="3">
+<li style="padding: 14px 12px; border-top: 1px solid #F0F0F2; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; gap: 10px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; color: {{accent}}">{{r.sebango}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">{{r.itemCode}}</span>
+<span style="margin-left: auto; font-size: 13px; color: #6E6E76; white-space: nowrap">{{r.stationLabel}} · {{r.time}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 14px">
+<sc-for list="{{r.pills}}" as="pl" hint-placeholder-count="2">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #3F3F46"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{pl.dot}}"></span>{{pl.text}}</span>
+</sc-for>
+</div>
+</li>
+</sc-for>
+<sc-if value="{{scanEmpty}}" hint-placeholder-val="{{ false }}">
+<li style="padding: 24px 12px; border-top: 1px solid #F0F0F2; font-size: 14px; color: #6E6E76">Belum ada request.</li>
+</sc-if>
+</ul>
+</aside>
+
+</main>
+</sc-if>
+
+<sc-if value="{{isPY}}" hint-placeholder-val="{{ false }}">
+<main style="width: 100%; max-width: 1440px; box-sizing: border-box; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 1 420px; background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px">
+<sc-for list="{{pyTiles}}" as="t" hint-placeholder-count="2">
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid {{t.sep}}">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #6E6E76"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{t.dot}}"></span>{{t.label}}</span>
+<span style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em">{{t.value}}</span>
+</div>
+</sc-for>
+</div>
+<div role="group" aria-label="Filter asal request" style="display: flex; gap: 4px">
+<sc-for list="{{filters}}" as="ft" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{ft.pressed}}" onClick="{{ft.pick}}" style="min-height: 44px; padding: 0 16px; border-radius: 999px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid {{ft.border}}; background: {{ft.bg}}; color: {{ft.fg}}">{{ft.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<sc-for list="{{pyList}}" as="p" hint-placeholder-count="4">
+<article style="flex: 1 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 18px; opacity: {{p.opacity}}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px">
+<span style="color: #6E6E76">{{p.stationLabel}} → <span style="color: #111113; font-weight: 500">{{p.destLabel}}</span></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; color: #3F3F46"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{p.py.dot}}"></span>{{p.py.label}}</span>
+</div>
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="font-size: 12px; color: #6E6E76">Item Code</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 600">{{p.itemCode}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-end">
+<span style="font-size: 12px; color: #6E6E76">Sebango</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 30px; font-weight: 600; line-height: 1; color: {{accent}}">{{p.sebango}}</span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: #6E6E76">
+<span>S/N <span style="color: #111113; font-family: 'JetBrains Mono', monospace">{{p.sn}}</span></span>
+<span>Plan <span style="color: #111113; font-family: 'JetBrains Mono', monospace">{{p.planDate}}</span></span>
+<span>Request {{p.time}}</span>
+</div>
+<div style="margin-top: auto">
+<sc-if value="{{p.canSend}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{p.send}}" style="width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #111113; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Kirim ke {{p.destLabel}}</button>
+</sc-if>
+<sc-if value="{{p.isSent}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #F4F4F5; color: #3F3F46; font-size: 14px">{{p.sentText}}</p>
+</sc-if>
+</div>
+</article>
+</sc-for>
+</div>
+<sc-if value="{{pyEmpty}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 40px; border: 1px dashed #D4D4D8; border-radius: 16px; text-align: center; font-size: 14px; color: #6E6E76">Tidak ada request.</p>
+</sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{isMP}}" hint-placeholder-val="{{ false }}">
+<main style="width: 100%; max-width: 1440px; box-sizing: border-box; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px; background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px">
+<sc-for list="{{mpTiles}}" as="t" hint-placeholder-count="3">
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid {{t.sep}}">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #6E6E76"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{t.dot}}"></span>{{t.label}}</span>
+<span style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em">{{t.value}}</span>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{mpList}}" as="m" hint-placeholder-count="3">
+<article style="background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px; padding: 22px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px; opacity: {{m.opacity}}">
+<div style="flex: 1 1 240px; min-width: 0; display: flex; align-items: center; gap: 18px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 30px; font-weight: 600; line-height: 1; color: {{accent}}">{{m.sebango}}</span>
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">{{m.itemCode}}</span>
+<span style="font-size: 13px; color: #6E6E76">S/N {{m.sn}} · {{m.planDate}}</span>
+</div>
+</div>
+<ol aria-label="Status" style="flex: 2 1 400px; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{m.steps}}" as="st" hint-placeholder-count="3">
+<li style="padding-top: 10px; display: flex; flex-direction: column; gap: 2px; border-top: 3px solid {{st.bar}}">
+<span style="font-size: 12px; color: #6E6E76">{{st.label}}</span>
+<span style="font-size: 13px; font-weight: 600; color: {{st.fg}}">{{st.value}}</span>
+</li>
+</sc-for>
+</ol>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{m.canReceive}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{m.receive}}" style="width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #111113; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Terima Part dari Picking Yard</button>
+</sc-if>
+<sc-if value="{{m.hasWait}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; border: 1px dashed #D4D4D8; border-radius: 12px; font-size: 13px; color: #6E6E76; text-align: center; padding: 0 10px">{{m.waitText}}</p>
+</sc-if>
+<sc-if value="{{m.isDone}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #F4F4F5; color: #3F3F46; font-size: 14px">{{m.doneText}}</p>
+</sc-if>
+</div>
+</article>
+</sc-for>
+</div>
+<sc-if value="{{mpEmpty}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 40px; border: 1px dashed #D4D4D8; border-radius: 16px; text-align: center; font-size: 14px; color: #6E6E76">Belum ada request dari Leak Test.</p>
+</sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{isRx}}" hint-placeholder-val="{{ false }}">
+<main style="width: 100%; max-width: 1440px; box-sizing: border-box; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<label for="rx-input" style="font-size: 14px; font-weight: 600">Scan Assembly Card untuk konfirmasi</label>
+<span style="font-size: 13px; color: #6E6E76">Model + S/N dicek: hanya bisa dikonfirmasi kalau sudah dikirim {{rxFrom}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<div style="flex: 1 1 320px; display: flex; align-items: center; gap: 12px; border: 1px solid #D4D4D8; border-radius: 12px; padding: 0 16px; background: #FFFFFF">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"></path></svg>
+<input id="rx-input" type="text" value="{{rxInput}}" onChange="{{onRxInput}}" onKeyDown="{{onRxKey}}" placeholder="Scan barcode…" autocomplete="off" style="flex: 1; min-width: 0; border: 0; background: transparent; font-family: 'JetBrains Mono', monospace; font-size: 18px; padding: 16px 0; color: #111113">
+</div>
+<button type="button" onClick="{{rxSubmit}}" style="min-height: 56px; padding: 0 22px; border: 0; border-radius: 12px; background: #111113; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Konfirmasi</button>
+<button type="button" onClick="{{rxDemo}}" style="min-height: 56px; padding: 0 18px; border: 1px solid #E4E4E7; border-radius: 12px; background: #FFFFFF; color: #3F3F46; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Simulasi scan</button>
+</div>
+<sc-if value="{{hasRxError}}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #FEF2F2; font-size: 14px; color: #991B1B">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+<span>{{rxError}}</span>
+</p>
+</sc-if>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px; background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px">
+<sc-for list="{{rxTiles}}" as="t" hint-placeholder-count="3">
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid {{t.sep}}">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #6E6E76"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{t.dot}}"></span>{{t.label}}</span>
+<span style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em">{{t.value}}</span>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{rxList}}" as="x" hint-placeholder-count="3">
+<article style="background: #FFFFFF; border: 1px solid #EAEAEC; border-radius: 16px; padding: 22px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px; opacity: {{x.opacity}}">
+<div style="flex: 2 1 300px; min-width: 0; display: flex; align-items: center; gap: 18px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 30px; font-weight: 600; line-height: 1; color: {{accent}}">{{x.sebango}}</span>
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600">{{x.itemCode}}</span>
+<span style="font-size: 13px; color: #6E6E76">S/N {{x.sn}} · {{x.planDate}} · Request {{x.time}}</span>
+</div>
+</div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{x.pill.dot}}"></span>{{x.pill.label}}</span>
+<span style="font-size: 13px; color: #6E6E76">{{x.sentText}}</span>
+</div>
+<div style="flex: 1 1 220px; min-width: 0">
+<sc-if value="{{x.canConfirm}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{x.confirm}}" style="width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #111113; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Konfirmasi Diterima</button>
+</sc-if>
+<sc-if value="{{x.upcoming}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #EAEAEC; border-radius: 12px; background: #FAFAFA; color: #6E6E76; font-size: 13px; padding: 0 10px; text-align: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span>Terkunci — masih di {{x.location}}</span></p>
+</sc-if>
+<sc-if value="{{x.got}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #F4F4F5; color: #3F3F46; font-size: 14px">{{x.gotText}}</p>
+</sc-if>
+</div>
+</article>
+</sc-for>
+</div>
+<sc-if value="{{rxEmpty}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 40px; border: 1px dashed #D4D4D8; border-radius: 16px; text-align: center; font-size: 14px; color: #6E6E76">Belum ada kiriman.</p>
+</sc-if>
+</main>
+</sc-if>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","options":["scan","py","mp","sa","pk"],"default":"scan"},"layout":{"editor":"enum","options":["station","sidebar","tabs"],"default":"station"},"accent":{"editor":"color","default":"#C8102E","options":["#C8102E","#2563EB","#111113"]},"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.stationDefs = {
+      leak: { label: 'Leak Test', dest: 'Moriawase Packing' },
+      op1: { label: 'OP1', dest: 'Sub Assy' }
+    };
+    this.master = {
+      'G1422G': { itemCode: 'TF150NL-PRFM2', sebango: '015D', sn: 'G1422G', planDate: '16-Jul-2026', division: 'WE-200-01', seq: '1', salesOrder: '11914432' }
+    };
+    this.nextId = 6;
+    this.state = {
+      screen: props.screen || 'scan',
+      station: 'leak',
+      filter: 'all',
+      input: '',
+      card: null,
+      error: '',
+      flash: '',
+      rxInput: '',
+      rxError: '',
+      requests: [
+        { id: 1, station: 'leak', itemCode: 'TF150NL-PRFM2', sebango: '015D', sn: '[S/N]', planDate: '16-Jul-2026', time: '07:55', py: 'Dikirim', pyTime: '08:05', prep: 'Siap', mp: 'Selesai', mpTime: '08:20' },
+        { id: 2, station: 'op1', itemCode: 'TF150NL-PRFM2', sebango: '015D', sn: '[S/N]', planDate: '16-Jul-2026', time: '07:48', py: 'Dikirim', pyTime: '08:01', mp: null },
+        { id: 3, station: 'leak', itemCode: 'TF150NL-PRFM2', sebango: '015D', sn: '[S/N]', planDate: '16-Jul-2026', time: '08:12', py: 'Dikirim', pyTime: '08:24', prep: 'Disiapkan', mp: 'Baru' },
+        { id: 4, station: 'op1', itemCode: 'TF150NL-PRFM2', sebango: '015D', sn: '[S/N]', planDate: '16-Jul-2026', time: '08:20', py: 'Menunggu', mp: null },
+        { id: 5, station: 'leak', itemCode: 'TF150NL-PRFM2', sebango: '015D', sn: '[S/N]', planDate: '16-Jul-2026', time: '08:30', py: 'Menunggu', mp: 'Baru' }
+      ]
+    };
+    this.tone = { warn: '#F59E0B', info: '#3B82F6', ok: '#22C55E', idle: '#D4D4D8' };
+  }
+  now() {
+    const d = new Date();
+    const pad = (n) => (n < 10 ? '0' : '') + n;
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  upd(id, patch, flash) {
+    this.setState({ flash: flash || '', requests: this.state.requests.map((r) => (r.id === id ? Object.assign({}, r, patch) : r)) });
+  }
+  lookup(raw) {
+    const text = String(raw || '').trim().toUpperCase();
+    if (!text) return null;
+    const tokens = text.split(/\s+/);
+    for (const key in this.master) {
+      const rec = this.master[key];
+      if (tokens.indexOf(rec.sn) !== -1 || text === rec.salesOrder) return Object.assign({ raw: text }, rec);
+    }
+    return null;
+  }
+  scan(raw) {
+    const card = this.lookup(raw);
+    if (!card) {
+      this.setState({ card: null, flash: '', error: 'Barcode tidak dikenali. Scan ulang barcode di Assembly Card.' });
+      return;
+    }
+    const st = this.state.station;
+    if (this.state.requests.some((r) => r.sn === card.sn && r.station === st)) {
+      this.setState({ card: null, flash: '', error: 'S/N ' + card.sn + ' sudah pernah di-request dari ' + this.stationDefs[st].label + '.' });
+      return;
+    }
+    this.setState({ card: card, error: '', flash: '', input: '' });
+  }
+  locationOf(r) {
+    if (r.py !== 'Dikirim') return 'Picking Yard';
+    if (r.station === 'leak' && r.mp !== 'Selesai') return 'Moriawase Packing';
+    return '';
+  }
+  rxScan(raw) {
+    const S = this.state;
+    const st = S.screen === 'sa' ? 'op1' : 'leak';
+    const key = S.screen === 'sa' ? 'sa' : 'pk';
+    const place = S.screen === 'sa' ? 'Sub Assy' : 'Packing';
+    const card = this.lookup(raw);
+    if (!card) { this.setState({ flash: '', rxError: 'Barcode tidak dikenali. Scan ulang Assembly Card.' }); return; }
+    const tag = 'Model ' + card.itemCode + ' S/N ' + card.sn;
+    const r = S.requests.find((q) => q.station === st && q.sn === card.sn && q.itemCode === card.itemCode);
+    if (!r) { this.setState({ flash: '', rxError: tag + ' belum ada request dari ' + this.stationDefs[st].label + '.' }); return; }
+    const loc = this.locationOf(r);
+    if (loc) { this.setState({ flash: '', rxError: tag + ' masih di ' + loc + ' — belum bisa dikonfirmasi di ' + place + '.' }); return; }
+    if (r[key]) { this.setState({ flash: '', rxError: tag + ' sudah dikonfirmasi diterima (' + r[key + 'Time'] + ').' }); return; }
+    const patch = {}; patch[key] = 'Diterima'; patch[key + 'Time'] = this.now();
+    this.setState({ rxInput: '', rxError: '', flash: tag + ' dikonfirmasi diterima di ' + place + '.', requests: S.requests.map((q) => (q.id === r.id ? Object.assign({}, q, patch) : q)) });
+  }
+  pyPill(s) {
+    const m = { 'Menunggu': this.tone.warn, 'Dipicking': this.tone.info, 'Dikirim': this.tone.ok };
+    return { label: s, dot: m[s] };
+  }
+  mpPill(r) {
+    const t = this.tone;
+    if (r.mp === 'Selesai') return { label: 'Part diterima', dot: t.ok };
+    if (r.py === 'Dikirim') return { label: 'Part dalam pengiriman', dot: t.info };
+    return { label: 'Menunggu part', dot: t.warn };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#C8102E';
+    const defs = this.stationDefs;
+    const S = this.state;
+    const T = this.tone;
+    const screenDefs = {
+      scan: { label: 'Scan Station' },
+      py: { label: 'Picking Yard' },
+      mp: { label: 'Moriawase Packing' },
+      sa: { label: 'Sub Assy' },
+      pk: { label: 'Packing' }
+    };
+    const layout = this.props.layout ?? 'station';
+    const pending = {
+      py: S.requests.filter((r) => r.py !== 'Dikirim').length,
+      mp: S.requests.filter((r) => r.station === 'leak' && r.mp !== 'Selesai').length,
+      sa: S.requests.filter((r) => r.station === 'op1' && r.py === 'Dikirim' && !r.sa).length,
+      pk: S.requests.filter((r) => r.station === 'leak' && r.mp === 'Selesai' && !r.pk).length
+    };
+    const screens = Object.keys(screenDefs).map((k) => {
+      const on = k === S.screen;
+      const count = pending[k] || 0;
+      return { label: screenDefs[k].label, count: count, hasCount: count > 0, sideBg: on ? '#F4F4F5' : 'transparent', mark: on ? accent : '#D4D4D8', pressed: on ? 'true' : 'false', fg: on ? '#111113' : '#52525B', weight: on ? '600' : '500', line: on ? '#111113' : 'transparent', pick: () => this.setState({ screen: k, flash: '', error: '', filter: 'all', rxInput: '', rxError: '' }) };
+    });
+    const stations = Object.keys(defs).map((k) => {
+      const on = k === S.station;
+      return { label: defs[k].label, pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#111113' : '#6E6E76', border: on ? '#E4E4E7' : 'transparent', pick: () => this.setState({ station: k, card: null, error: '', flash: '', input: '' }) };
+    });
+
+    const ON = 'color: #111113; font-weight: 600';
+    const OFF = 'color: #6E6E76';
+    let flowDef;
+    if (S.screen === 'scan' && S.station === 'leak') flowDef = [['Leak Test', ON], ['Picking Yard + Moriawase Packing', OFF], ['Packing', OFF]];
+    else if (S.screen === 'scan') flowDef = [['OP1', ON], ['Picking Yard', OFF], ['Sub Assy', OFF]];
+    else if (S.screen === 'py') flowDef = [['Leak Test · OP1', OFF], ['Picking Yard', ON], ['Moriawase Packing · Sub Assy', OFF]];
+    else if (S.screen === 'mp') flowDef = [['Leak Test · Picking Yard', OFF], ['Moriawase Packing', ON], ['Packing', OFF]];
+    else if (S.screen === 'sa') flowDef = [['OP1', OFF], ['Picking Yard', OFF], ['Sub Assy', ON]];
+    else flowDef = [['Leak Test', OFF], ['Picking Yard', OFF], ['Moriawase Packing', OFF], ['Packing', ON]];
+    const flow = flowDef.map((f, i) => ({ label: f[0], style: f[1], arrow: i > 0 }));
+
+    const filterOpts = [{ k: 'all', label: 'Semua' }].concat(Object.keys(defs).map((k) => ({ k: k, label: defs[k].label })));
+    const filters = filterOpts.map((f) => {
+      const on = f.k === S.filter;
+      return { label: f.label, pressed: on ? 'true' : 'false', bg: on ? '#111113' : '#FFFFFF', fg: on ? '#FFFFFF' : '#3F3F46', border: on ? '#111113' : '#E4E4E7', pick: () => this.setState({ filter: f.k }) };
+    });
+    const byFilter = S.requests.filter((r) => S.filter === 'all' || r.station === S.filter);
+    const tiles = (arr) => arr.map((t, i) => Object.assign({}, t, { sep: i === 0 ? 'transparent' : '#EAEAEC' }));
+
+    const recvPill = (place, sent, got) => got ? { text: place + ': Diterima', dot: T.ok } : sent ? { text: place + ': Dalam pengiriman', dot: T.info } : null;
+    const scanList = byFilter.slice().sort((a, b) => (a.time < b.time ? 1 : -1)).map((r) => {
+      const pyP = this.pyPill(r.py);
+      const pills = [{ text: 'Picking Yard: ' + pyP.label, dot: pyP.dot }];
+      if (r.mp) {
+        const m = this.mpPill(r);
+        pills.push({ text: 'Moriawase: ' + m.label, dot: m.dot });
+        const p = recvPill('Packing', r.mp === 'Selesai', !!r.pk);
+        if (p) pills.push(p);
+      } else {
+        const p = recvPill('Sub Assy', r.py === 'Dikirim', !!r.sa);
+        if (p) pills.push(p);
+      }
+      return Object.assign({}, r, { stationLabel: defs[r.station].label, pills: pills });
+    });
+
+    const rank = { 'Menunggu': 0, 'Dikirim': 1 };
+    const pyList = byFilter.slice().sort((a, b) => (rank[a.py] - rank[b.py]) || (a.time < b.time ? -1 : 1)).map((r) => {
+      const dest = defs[r.station].dest;
+      return Object.assign({}, r, {
+        stationLabel: defs[r.station].label, destLabel: dest, py: this.pyPill(r.py),
+        canSend: r.py !== 'Dikirim', isSent: r.py === 'Dikirim',
+        sentText: (r.station === 'op1' && r.sa) ? ('Diterima Sub Assy · ' + r.saTime) : (r.station === 'leak' && r.mp && r.mp !== 'Baru') ? 'Diterima Moriawase Packing' : ('Dikirim ke ' + dest + ' · ' + (r.pyTime || '')),
+        opacity: r.py === 'Dikirim' ? '0.6' : '1',
+        send: () => this.upd(r.id, { py: 'Dikirim', pyTime: this.now() }, 'Part ' + r.sebango + ' / ' + r.sn + ' dikirim ke ' + dest + '.')
+      });
+    });
+    const pyCount = (s) => byFilter.filter((r) => r.py === s).length;
+    const pyTiles = tiles([
+      { label: 'Menunggu', value: pyCount('Menunggu'), dot: T.warn },
+      { label: 'Dikirim', value: pyCount('Dikirim'), dot: T.ok }
+    ]);
+
+    const leak = S.requests.filter((r) => r.station === 'leak');
+    const mRank = (r) => (r.mp === 'Selesai' ? 2 : r.py === 'Dikirim' ? 0 : 1);
+    const stepStyle = (state) => state === 'done'
+      ? { bar: T.ok, fg: '#111113' }
+      : state === 'active'
+        ? { bar: '#111113', fg: '#111113' }
+        : { bar: '#EAEAEC', fg: '#6E6E76' };
+    const mpList = leak.slice().sort((a, b) => (mRank(a) - mRank(b)) || (a.time < b.time ? -1 : 1)).map((r) => {
+      const got = r.mp === 'Selesai';
+      const partState = got ? 'done' : r.py === 'Dikirim' ? 'active' : 'wait';
+      const partValue = got ? 'Diterima' : (r.py === 'Dikirim' ? 'Dalam pengiriman' : r.py);
+      const pkState = r.pk ? 'done' : got ? 'active' : 'wait';
+      const pkValue = r.pk ? 'Diterima' : got ? 'Menunggu konfirmasi' : 'Belum';
+      const steps = [
+        Object.assign({ label: 'Request Leak Test', value: r.time }, stepStyle('done')),
+        Object.assign({ label: 'Part Picking Yard', value: partValue }, stepStyle(partState)),
+        Object.assign({ label: 'Packing', value: pkValue }, stepStyle(pkState))
+      ];
+      const waitText = (!got && r.py !== 'Dikirim') ? ('Menunggu part dari Picking Yard (' + r.py + ')') : '';
+      return Object.assign({}, r, {
+        steps: steps,
+        canReceive: !got && r.py === 'Dikirim',
+        hasWait: !!waitText,
+        waitText: waitText,
+        isDone: got,
+        doneText: r.pk ? ('Diterima Packing · ' + r.pkTime) : ('Part diterima · ' + (r.mpTime || '')),
+        opacity: got ? '0.6' : '1',
+        receive: () => this.upd(r.id, { mp: 'Selesai', mpTime: this.now() }, 'Part Picking Yard untuk ' + r.sebango + ' / ' + r.sn + ' diterima di Moriawase Packing.')
+      });
+    });
+    const mpTiles = tiles([
+      { label: 'Menunggu part', value: leak.filter((r) => r.mp !== 'Selesai' && r.py !== 'Dikirim').length, dot: T.warn },
+      { label: 'Part datang', value: leak.filter((r) => r.mp !== 'Selesai' && r.py === 'Dikirim').length, dot: T.info },
+      { label: 'Part diterima', value: leak.filter((r) => r.mp === 'Selesai').length, dot: T.ok }
+    ]);
+
+    const isRx = S.screen === 'sa' || S.screen === 'pk';
+    let rxSrc = [];
+    let rxFrom = '';
+    let rxPlace = '';
+    if (S.screen === 'sa') { rxSrc = S.requests.filter((r) => r.station === 'op1'); rxFrom = 'Picking Yard'; rxPlace = 'Sub Assy'; }
+    if (S.screen === 'pk') { rxSrc = leak; rxFrom = 'Moriawase Packing'; rxPlace = 'Packing'; }
+    const rxInfo = (r) => S.screen === 'sa'
+      ? { sent: r.py === 'Dikirim', sentTime: r.pyTime, got: !!r.sa, gotTime: r.saTime, key: 'sa' }
+      : { sent: r.mp === 'Selesai', sentTime: r.mpTime, got: !!r.pk, gotTime: r.pkTime, key: 'pk' };
+    const rxRank = (r) => { const i = rxInfo(r); return i.got ? 2 : i.sent ? 0 : 1; };
+    const rxList = rxSrc.slice().sort((a, b) => (rxRank(a) - rxRank(b)) || (a.time < b.time ? -1 : 1)).map((r) => {
+      const i = rxInfo(r);
+      const pill = i.got ? { label: 'Diterima', dot: T.ok } : i.sent ? { label: 'Dalam pengiriman', dot: T.info } : { label: 'Belum dikirim', dot: T.idle };
+      return Object.assign({}, r, {
+        pill: pill,
+        canConfirm: i.sent && !i.got,
+        upcoming: !i.sent,
+        got: i.got,
+        location: this.locationOf(r),
+        sentText: i.sent ? ('Dari ' + rxFrom + ' · ' + (i.sentTime || '')) : ('Masih di ' + this.locationOf(r)),
+        gotText: 'Diterima · ' + (i.gotTime || ''),
+        opacity: (i.got || !i.sent) ? '0.6' : '1',
+        confirm: () => { const p = {}; p[i.key] = 'Diterima'; p[i.key + 'Time'] = this.now(); this.upd(r.id, p, r.sebango + ' / ' + r.sn + ' dikonfirmasi diterima di ' + rxPlace + '.'); }
+      });
+    });
+    const rxTiles = tiles([
+      { label: 'Belum dikirim', value: rxSrc.filter((r) => !rxInfo(r).sent).length, dot: T.idle },
+      { label: 'Dalam pengiriman', value: rxSrc.filter((r) => rxInfo(r).sent && !rxInfo(r).got).length, dot: T.info },
+      { label: 'Diterima', value: rxSrc.filter((r) => rxInfo(r).got).length, dot: T.ok }
+    ]);
+
+    const isLeak = S.station === 'leak';
+    return {
+      accent: accent,
+      isSide: layout === 'sidebar', isTabs: layout === 'tabs', isStation: layout === 'station',
+      screens: screens,
+      isScan: S.screen === 'scan', isPY: S.screen === 'py', isMP: S.screen === 'mp',
+      screenLabel: screenDefs[S.screen].label,
+      stations: stations,
+      flow: flow,
+      filters: filters,
+      sendTo: isLeak ? 'Picking Yard & Moriawase Packing' : 'Picking Yard',
+      sendLabel: isLeak ? 'Kirim Request ke Picking Yard & Moriawase' : 'Kirim Request ke Picking Yard',
+      input: S.input,
+      card: S.card || {},
+      hasCard: !!S.card, noCard: !S.card,
+      error: S.error, hasError: !!S.error,
+      flash: S.flash, hasFlash: !!S.flash,
+      scanList: scanList, scanEmpty: scanList.length === 0,
+      pyList: pyList, pyEmpty: pyList.length === 0, pyTiles: pyTiles,
+      mpList: mpList, mpEmpty: mpList.length === 0, mpTiles: mpTiles,
+      isRx: isRx, rxList: rxList, rxEmpty: rxList.length === 0, rxTiles: rxTiles, rxFrom: rxFrom,
+      rxInput: S.rxInput, rxError: S.rxError, hasRxError: !!S.rxError,
+      onRxInput: (e) => this.setState({ rxInput: e.target.value }),
+      onRxKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.rxScan(S.rxInput); } },
+      rxSubmit: () => this.rxScan(S.rxInput),
+      rxDemo: () => this.rxScan('TF150NL-PR2 G1422G'),
+      onInput: (e) => this.setState({ input: e.target.value }),
+      onKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.scan(S.input); } },
+      submitScan: () => this.scan(S.input),
+      demoScan: () => this.scan('TF150NL-PR2 G1422G'),
+      clearCard: () => this.setState({ card: null, error: '', flash: '' }),
+      sendRequest: () => {
+        const c = S.card;
+        if (!c) return;
+        const st = S.station;
+        const row = { id: this.nextId++, station: st, itemCode: c.itemCode, sebango: c.sebango, sn: c.sn, planDate: c.planDate, time: this.now(), py: 'Menunggu', prep: st === 'leak' ? 'Belum' : null, mp: st === 'leak' ? 'Baru' : null };
+        const to = st === 'leak' ? 'Picking Yard & Moriawase Packing' : 'Picking Yard';
+        this.setState({ card: null, error: '', flash: 'Request ' + c.sebango + ' / ' + c.sn + ' dari ' + defs[st].label + ' terkirim ke ' + to + '.', requests: S.requests.concat([row]) });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

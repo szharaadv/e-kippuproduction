@@ -54,7 +54,7 @@ CREATE TABLE requests (
 CREATE TABLE request_logs (
   id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   request_id  BIGINT UNSIGNED NULL,
-  location    ENUM('leak','op1','fab','picking-yard','moriawase','sub-assy','packing','fabrikasi') NOT NULL,
+  location    ENUM('leak','op1','fab','picking-yard','moriawase','sub-assy','packing','fabrikasi','admin') NOT NULL,
   action      VARCHAR(30)  NOT NULL,      -- scan, create, send, receive, confirm
   result      ENUM('ok','rejected') NOT NULL,
   message     VARCHAR(255) NULL,
@@ -64,6 +64,15 @@ CREATE TABLE request_logs (
   KEY idx_request (request_id),
   KEY idx_created (created_at)
 ) ENGINE=InnoDB;
+
+-- Saklar fitur untuk /admin (lihat docs/migrations/2026-12-07-settings.sql)
+CREATE TABLE app_settings (
+  name        VARCHAR(50)  NOT NULL PRIMARY KEY,
+  value       VARCHAR(255) NOT NULL,
+  updated_at  DATETIME     NULL,
+  updated_by  VARCHAR(50)  NULL
+) ENGINE=InnoDB;
+INSERT INTO app_settings (name, value) VALUES ('leak_requires_op1', '0');
 
 -- Contoh data dari kartu yang dilampirkan
 INSERT INTO assembly_cards (serial_no, item_code, model_short, sebango, plan_date, process_division, seq, sales_order)

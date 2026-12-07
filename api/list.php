@@ -106,7 +106,15 @@ switch ($view) {
         $summary = array_combine($stages, array_map(fn($s) => $count(fn($r) => $r['dest_stage'] === $s), $stages));
 }
 
+// Scan page of a station with an order lock (Leak Test): tell it whether the admin switch is on
+$orderLock = null;
+if ($view === 'scan' && isset(STATION_REQUIRES[$station])) {
+    [$before, $switch] = STATION_REQUIRES[$station];
+    $orderLock = ['on' => setting_on($pdo, $switch), 'after' => STATIONS[$before]['label']];
+}
+
 json_ok([
+    'order_lock'  => $orderLock,
     'view'        => $view,
     'station'     => $station,
     'date'        => $date,

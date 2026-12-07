@@ -82,6 +82,20 @@ function page_start(string $title, array $flow, string $line = 'neutral'): void
       <h1 class="station-title"><?= e($title) ?></h1>
     </div>
     <div class="header-right">
+      <?php if ($route === ''): ?>
+      <!-- Home only: admin switch "Leak Test needs OP1 scan first". Locked until the PIN is typed;
+           the PIN is cleared after every click, so each change needs the PIN again (home.js). -->
+      <form class="hdr-admin" id="hdr-admin" autocomplete="off" title="Leak Test needs OP1 scan first">
+        <span class="hdr-admin-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          OP1 → Leak Test
+        </span>
+        <input type="password" id="hdr-pin" placeholder="PIN" inputmode="numeric" autocomplete="new-password" aria-label="Admin PIN">
+        <button type="button" class="hdr-switch" id="hdr-switch" role="switch" aria-checked="false" disabled>
+          <span class="hdr-knob"></span><span class="hdr-switch-text">OFF</span>
+        </button>
+      </form>
+      <?php endif ?>
       <button type="button" class="install-btn" id="install-btn" hidden>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
         Install app

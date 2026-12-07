@@ -21,6 +21,7 @@ const APPS = [
     'subassy'           => ['Sub Assy',                'Sub Assy',   'op1',  '#1D4ED8'],
     'fabrikasi/receive' => ['Fabrikasi · Receive',     'Fab Receive', 'fab', '#6D28D9'],
     'log'               => ['Activity Log',            'Log',        'neutral', '#18181B'],
+    'admin'             => ['Admin Settings',          'Admin',      'neutral', '#18181B'],
 ];
 
 $p = (string)($_GET['p'] ?? '');

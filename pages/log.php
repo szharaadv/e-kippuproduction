@@ -26,6 +26,7 @@ page_start('Activity Log', [['Every scan, send, receive and confirm — includin
         <option value="packing">Packing</option>
         <option value="fab">Fabrikasi</option>
         <option value="fabrikasi">Fabrikasi (receive)</option>
+        <option value="admin">Admin</option>
       </select>
     </label>
     <label class="lf grow">

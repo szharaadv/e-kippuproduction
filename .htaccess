@@ -34,5 +34,8 @@ RewriteRule ^sub-assy/?$ %1subassy [R=302,L]
 # Activity log for supervisors (read-only)
 RewriteRule ^log/?$ pages/log.php [L,QSA]
 
+# Admin feature switches (changing one needs ADMIN_PIN)
+RewriteRule ^admin/?$ pages/admin.php [L,QSA]
+
 # Specs and design files are not public
 RewriteRule ^(docs|design)(/|$) - [F,L]

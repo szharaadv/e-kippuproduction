@@ -50,6 +50,11 @@ function render_scan(string $station): void
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
         <span class="scanner-text">Scanner: scan a card to test</span>
       </div>
+      <!-- Order lock switched on by admin (/admin): only S/Ns already scanned at the previous station -->
+      <div class="rule-chip" id="rule-chip" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <span class="rule-text"></span>
+      </div>
       <form class="scan-row" id="scan-form" autocomplete="off">
         <div class="scan-field">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"></path></svg>

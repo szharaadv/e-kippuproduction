@@ -185,6 +185,10 @@
   async function loadList() {
     const res = await api('list.php', { query: { view: 'scan', station } });
     renderList(res.data.rows);
+    // Admin order lock (Leak Test: "scan at OP1 first") — shown only while it is on
+    const lock = res.data.order_lock;
+    $('rule-chip').hidden = !(lock && lock.on);
+    if (lock && lock.on) $('rule-chip').querySelector('.rule-text').textContent = 'Only S/Ns already scanned at ' + lock.after;
   }
 
   // ---------- events ----------

@@ -122,6 +122,18 @@ function page_start(string $title, array $flow, string $line = 'neutral'): void
 <?php
 }
 
+/** Bluetooth scanner status chip (state + text set by App.scannerStatus in common.js). */
+function scanner_chip(): void
+{
+    ?>
+      <div class="scanner-chip" id="scanner-chip" data-state="waiting" role="status" aria-live="polite">
+        <span class="scanner-dot" aria-hidden="true"></span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+        <span class="scanner-text">Waiting for scanner… scan any card</span>
+      </div>
+<?php
+}
+
 /** @param string[] $scripts  paths relative to app root */
 function page_end(array $scripts = []): void
 {

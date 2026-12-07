@@ -423,6 +423,67 @@
   }
   window.addEventListener('appinstalled', () => { if (installBtn) installBtn.hidden = true; });
 
+  /**
+   * Bluetooth scanner status chip (scan pages + Packing / Sub Assy / Fabrikasi receive).
+   * A browser can't see whether a Bluetooth (keyboard-mode) scanner is paired — pairing happens in the tablet's
+   * Bluetooth settings. It CAN see how a barcode arrives: a scanner "types" the whole code in a few ms per
+   * character, a person needs ~100 ms+. States (kept per page, per day):
+   *   waiting — no scan yet today: "Waiting for scanner…" (blinking)
+   *   scanner — last scan came from the scanner: "Scanner connected · last scan HH:MM"
+   *   stale   — scanner was OK, but nothing scanned for SCANNER_IDLE_MIN: "check the scanner"
+   *   manual  — last barcode was typed by hand: "check the scanner is connected"
+   * Call note() when a barcode is submitted.
+   */
+  const SCANNER_MS = 35;          // average gap between characters below this = scanner
+  const SCANNER_IDLE_MIN = 10;    // minutes without a scan before the green chip turns into a warning
+  function scannerStatus(input, chip) {
+    const key = 'scanner.' + (document.body.dataset.route || 'page') + '.';
+    let keyTimes = [];
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key.length !== 1 && e.key !== 'Enter') return;
+      // a new barcode starts when the field is empty or fully selected (after a rejected scan)
+      const fresh = input.value === '' || (input.selectionStart === 0 && input.selectionEnd === input.value.length);
+      if (fresh && e.key !== 'Enter') keyTimes = [];
+      keyTimes.push(performance.now());
+    });
+
+    function source() {
+      const t = keyTimes;
+      keyTimes = [];
+      if (t.length < 4) return 'manual';                 // pasted or only a few keys
+      return (t[t.length - 1] - t[0]) / (t.length - 1) < SCANNER_MS ? 'scanner' : 'manual';
+    }
+
+    function render() {
+      if (!chip) return;
+      const today = new Date().toDateString();
+      let st = store.get(key + 'day') === today ? store.get(key + 'state', 'waiting') : 'waiting';
+      const at = store.get(key + 'at', '');
+      const mins = Math.floor((Date.now() - store.get(key + 't', 0)) / 60000);
+      if (st === 'scanner' && mins >= SCANNER_IDLE_MIN) st = 'stale';
+      chip.dataset.state = st;
+      chip.querySelector('.scanner-text').textContent =
+        st === 'scanner' ? 'Scanner connected · last scan ' + at
+        : st === 'stale' ? 'No scan for ' + mins + ' min (last ' + at + ') — check the scanner'
+        : st === 'manual' ? 'Typed by hand · ' + at + ' — check the scanner is connected'
+        : 'Waiting for scanner… scan any card';
+    }
+
+    function note() {
+      const clock = document.getElementById('live-clock');
+      store.set(key + 'state', source());
+      store.set(key + 'at', (clock && clock.textContent.split('· ')[1]) || new Date().toTimeString().slice(0, 5));
+      store.set(key + 't', Date.now());
+      store.set(key + 'day', new Date().toDateString());
+      render();
+    }
+
+    render();
+    setInterval(render, 30000);
+    return { note, render };
+  }
+
   // Remember which station this device uses, so the home page (location picker) can mark it
   if (document.body.dataset.route) store.set('lastRoute', document.body.dataset.route);
 
@@ -439,7 +500,7 @@
   keepAwake();
 
   window.App = {
-    base, esc, api, ApiError, poll, flash, toast, successPop, busy, icon, store, tiles, tabTiles, newestBy, when, act, isBusy, beep, newWork, titleCount,
+    base, esc, api, ApiError, poll, flash, toast, successPop, busy, icon, store, tiles, tabTiles, newestBy, when, act, isBusy, beep, newWork, titleCount, scannerStatus,
     operator: document.body.dataset.operator || null,
   };
 })();

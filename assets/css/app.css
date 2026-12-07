@@ -594,7 +594,20 @@ a.loc:active { transform: translateY(0); }
   border-radius: var(--r-pill); font-size: 13px; font-weight: 700; background: #F4F4F5; color: #52525B;
 }
 .scanner-chip[data-state="scanner"] { background: #DCFCE7; color: #15803D; }
-.scanner-chip[data-state="manual"]  { background: #FEF3C7; color: #B45309; }
+.scanner-chip[data-state="manual"],
+.scanner-chip[data-state="stale"]   { background: #FEF3C7; color: #B45309; }
+.scanner-chip[data-state="waiting"] { background: #F4F4F5; color: #3F3F46; }
+.scanner-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+/* "searching": pulsing dot while no scan has come in yet */
+.scanner-chip[data-state="waiting"] .scanner-dot { background: #71717A; animation: scanner-search 1.2s ease-in-out infinite; }
+.scanner-chip[data-state="scanner"] .scanner-dot { background: #16A34A; box-shadow: 0 0 0 3px rgba(22,163,74,.25); }
+.scanner-chip[data-state="stale"] .scanner-dot,
+.scanner-chip[data-state="manual"] .scanner-dot { background: #D97706; }
+@keyframes scanner-search {
+  0%, 100% { opacity: .25; transform: scale(.8); }
+  50%      { opacity: 1;   transform: scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) { .scanner-chip[data-state="waiting"] .scanner-dot { animation: none; } }
 .rule-chip {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
   border-radius: var(--r-pill); font-size: 13px; font-weight: 700; background: #EAF0FE; color: #1D4ED8;

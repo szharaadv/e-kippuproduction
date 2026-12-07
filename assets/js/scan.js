@@ -39,47 +39,8 @@
     if (document.activeElement !== input) input.focus({ preventScroll: true });
   }
 
-  // ---------- Bluetooth scanner status ----------
-  // A browser can't see whether a Bluetooth (keyboard-mode) scanner is connected, but it can see HOW a barcode
-  // arrives: a scanner "types" the whole code in a few milliseconds per character, a person needs ~100 ms+.
-  // So each submitted scan is classed as scanner / typed by hand, and the chip shows the last result.
-  const SCANNER_MS = 35;        // average gap between characters below this = scanner
-  let keyTimes = [];            // keydown timestamps of the current barcode
-
-  input.addEventListener('keydown', (e) => {
-    if (e.key.length !== 1 && e.key !== 'Enter') return;
-    // a new barcode starts when the field is empty or fully selected (after a rejected scan)
-    const fresh = input.value === '' || (input.selectionStart === 0 && input.selectionEnd === input.value.length);
-    if (fresh && e.key !== 'Enter') keyTimes = [];
-    keyTimes.push(performance.now());
-  });
-
-  function inputSource() {
-    const t = keyTimes;
-    keyTimes = [];
-    if (t.length < 4) return 'manual';                 // pasted or only a few keys
-    const avg = (t[t.length - 1] - t[0]) / (t.length - 1);
-    return avg < SCANNER_MS ? 'scanner' : 'manual';
-  }
-
-  function renderScanner() {
-    const chip = $('scanner-chip');
-    const today = new Date().toDateString();
-    const st = store.get('scanner.day') === today ? store.get('scanner.state', 'idle') : 'idle';
-    const at = store.get('scanner.at', '');
-    chip.dataset.state = st;
-    chip.querySelector('.scanner-text').textContent =
-      st === 'scanner' ? 'Scanner OK · last scan ' + at
-      : st === 'manual' ? 'Typed by hand · ' + at + ' — check the scanner is connected'
-      : 'Scanner: scan a card to test';
-  }
-
-  function noteScan(source) {
-    store.set('scanner.state', source);
-    store.set('scanner.at', $('live-clock').textContent.split('· ')[1] || new Date().toTimeString().slice(0, 5));
-    store.set('scanner.day', new Date().toDateString());
-    renderScanner();
-  }
+  // ---------- Bluetooth scanner status (common.js) ----------
+  const scanner = App.scannerStatus(input, $('scanner-chip'));
 
   // Scan (scanner sends Enter) → create the request right away (Fabrikasi: or confirm receipt);
   // the server checks format, duplicates and locks.
@@ -88,7 +49,7 @@
     if (!barcode) { showError('Scan or type a barcode first.'); focusInput(); return; }
     if (sending) return;                       // scanner double-Enter: ignore while one is in flight
     sending = true;
-    noteScan(inputSource());
+    scanner.note();
     try {
       const res = await busy($('scan-btn'), isFab
         ? api('fab_scan.php', { data: { barcode } })
@@ -203,6 +164,5 @@
   });
 
   focusInput();
-  renderScanner();
   const list = poll(loadList);
 })();

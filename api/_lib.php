@@ -524,10 +524,35 @@ function setting_on(PDO $pdo, string $name): bool
     return (settings_all($pdo)[$name]['value'] ?? '0') === '1';
 }
 
-/** ADMIN_PIN from config/.env.php ('' = admin switches can't be changed). */
-function admin_pin(): string
+// ---------- admin PIN (set once from /bom, api/admin_pin.php) ----------
+
+const ADMIN_PIN_NOT_SET = 'Admin PIN is not set yet — open Master BOM (/bom) to set it.';
+
+/** Hash of the admin PIN (app_settings 'admin_pin_hash'), or null while it is not set yet. */
+function admin_pin_hash(PDO $pdo): ?string
 {
-    return (string)(app_config()['ADMIN_PIN'] ?? '');
+    try {
+        $h = $pdo->query("SELECT value FROM app_settings WHERE name = 'admin_pin_hash'")->fetchColumn();
+    } catch (PDOException $e) {
+        return null;   // table missing: migration 2026-12-07-settings.sql has not run
+    }
+    return $h === false || $h === '' ? null : (string)$h;
+}
+
+function admin_pin_set(PDO $pdo): bool
+{
+    return admin_pin_hash($pdo) !== null;
+}
+
+/** True when $pin is the admin PIN. A wrong PIN waits 0.8 s to slow down guessing. */
+function admin_pin_ok(PDO $pdo, string $pin): bool
+{
+    $h = admin_pin_hash($pdo);
+    if ($h !== null && $pin !== '' && password_verify($pin, $h)) {
+        return true;
+    }
+    usleep(800000);
+    return false;
 }
 
 // ---------- shared actions (used by several endpoints) ----------
@@ -676,14 +701,13 @@ function confirm_request(PDO $pdo, string $dest, ?string $barcode, ?int $id): ar
 // ---------- picking list (Picking Yard, Leak Test requests) ----------
 
 /** Stops with 403 unless the request carries the right admin PIN (header X-Admin-Pin, or param `pin`). */
-function require_admin_pin(): void
+function require_admin_pin(PDO $pdo): void
 {
-    if (admin_pin() === '') {
-        json_fail('Admin PIN is not set on the server. Add ADMIN_PIN to config/.env.php.', 403);
+    if (!admin_pin_set($pdo)) {
+        json_fail(ADMIN_PIN_NOT_SET, 403);
     }
     $pin = (string)($_SERVER['HTTP_X_ADMIN_PIN'] ?? param('pin') ?? '');   // header: keeps the PIN out of URLs and access logs
-    if (!hash_equals(admin_pin(), $pin)) {
-        usleep(800000);   // slow down guessing
+    if (!admin_pin_ok($pdo, $pin)) {
         json_fail('Wrong admin PIN.', 403);
     }
 }

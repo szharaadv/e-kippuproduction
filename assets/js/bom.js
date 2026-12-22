@@ -12,14 +12,30 @@
   let pin = sessionStorage.getItem('bom.pin') || '';
   const headers = () => ({ 'X-Admin-Pin': pin });
 
-  function lock(message) {
-    pin = '';
-    sessionStorage.removeItem('bom.pin');
+  // Gate: 'setup' = no admin PIN yet (set it once, typed twice) · 'locked' = type the PIN to open
+  let gateMode = 'locked';
+  function showGate(mode, message) {
+    gateMode = mode;
+    const setup = mode === 'setup';
+    $('gate-title').textContent = setup ? 'Set the admin PIN' : 'Master BOM is locked';
+    $('gate-text').textContent = setup
+      ? 'No admin PIN yet. Choose a PIN of 4 to 8 digits — it can be set only once. It also unlocks the admin switches.'
+      : 'Enter the admin PIN to open it.';
+    $('gate-pin2').hidden = !setup;
+    $('gate-btn').textContent = setup ? 'Set PIN' : 'Open';
+    $('gate-err').textContent = message || '';
+    $('gate-pin').value = $('gate-pin2').value = '';
     $('content').hidden = true;
     $('gate').hidden = false;
-    $('gate-err').textContent = message || '';
-    $('gate-pin').value = '';
     $('gate-pin').focus();
+  }
+
+  async function lock(message) {
+    pin = '';
+    sessionStorage.removeItem('bom.pin');
+    let set = true;
+    try { set = (await api('admin_pin.php')).data.pin_set; } catch (e) { /* show the PIN box; the server decides */ }
+    showGate(set ? 'locked' : 'setup', set ? message : '');
   }
 
   async function change(data) {
@@ -282,10 +298,19 @@
     e.preventDefault();
     const value = $('gate-pin').value.trim();
     if (!value) { $('gate-err').textContent = 'Enter the PIN.'; return; }
+    const btn = $('gate-btn');
     try {
-      // check the PIN first, then open the page
-      await busy(e.target.querySelector('button'), api('bom.php', { headers: { 'X-Admin-Pin': value }, query: { view: 'parts', incomplete: 1 } }));
+      if (gateMode === 'setup') {
+        // first time: set the PIN (the server accepts this only while no PIN is set)
+        await busy(btn, api('admin_pin.php', { data: { pin: value, pin2: $('gate-pin2').value.trim() } }));
+        ok('Admin PIN set.');
+      } else {
+        // check the PIN first, then open the page
+        await busy(btn, api('bom.php', { headers: { 'X-Admin-Pin': value }, query: { view: 'parts', incomplete: 1 } }));
+      }
     } catch (err) {
+      if (err.status === 403 && gateMode === 'setup') { lock(err.message); return; }   // set meanwhile elsewhere
+      if (err.status === 403 && gateMode === 'locked' && /not set/i.test(err.message)) { lock(); return; }   // PIN was cleared
       $('gate-err').textContent = err.message;
       $('gate-pin').select();
       return;

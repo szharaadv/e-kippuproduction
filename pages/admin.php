@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** /admin — feature switches (api/settings.php). Changing a switch needs the ADMIN_PIN from config/.env.php. */
+/** /admin — feature switches (api/settings.php). Changing a switch needs the admin PIN (set once at /bom). */
 
 require __DIR__ . '/_layout.php';
 

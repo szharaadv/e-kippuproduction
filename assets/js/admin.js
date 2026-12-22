@@ -27,7 +27,7 @@
   function render(d) {
     $('settings').innerHTML = d.settings.map(rowHtml).join('');
     if (!d.pin_set) {
-      $('pin-note').textContent = 'Admin PIN is not set on the server — add ADMIN_PIN to config/.env.php.';
+      $('pin-note').textContent = 'Admin PIN is not set yet — open Master BOM (/bom) to set it.';
       $('pin-note').classList.add('is-warn');
     }
   }

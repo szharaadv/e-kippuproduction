@@ -12,7 +12,7 @@ declare(strict_types=1);
  * POST api/bom.php action=qty      item_code, parts_code, qty  BOM qty of a part in one model
  * POST api/bom.php action=add      item_code, parts_code, description, qty[, locator, locator_mp, pic, op_assy]
  * POST api/bom.php action=delete   item_code, parts_code
- * Every call (also GET: the page is locked) needs the header X-Admin-Pin = ADMIN_PIN from config/.env.php (403 otherwise). Every edit stamps updated_at / updated_by. A part with an empty qty blocks Picking Yard sending (api/py_send.php).
+ * Every call (also GET: the page is locked) needs the header X-Admin-Pin = the admin PIN (api/admin_pin.php; 403 otherwise). Every edit stamps updated_at / updated_by. A part with an empty qty blocks Picking Yard sending (api/py_send.php).
  */
 
 require __DIR__ . '/_lib.php';
@@ -97,7 +97,7 @@ function bom_search_sql(?string $q, array &$args): string
     return ' AND (parts_code LIKE ? OR description LIKE ? OR locator_mp LIKE ?)';
 }
 
-require_admin_pin();   // /bom opens only with the ADMIN_PIN from config/.env.php
+require_admin_pin($pdo);   // /bom opens only with the admin PIN (set once, api/admin_pin.php)
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $view = param('view') === 'model' ? 'model' : 'parts';

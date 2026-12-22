@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * GET  api/settings.php                       admin switches (anyone can read)
- * POST api/settings.php  name, value=1|0, pin  change one switch (needs ADMIN_PIN from config/.env.php)
+ * POST api/settings.php  name, value=1|0, pin  change one switch (needs the admin PIN, set once at /bom — api/admin_pin.php)
  * Every change (and every wrong PIN) is written to request_logs (location 'admin'),
  * which also makes every open screen refresh within ~1 s.
  */
@@ -25,7 +25,7 @@ function settings_payload(PDO $pdo): array
             'updated_by' => $v['updated_by'],
         ];
     }
-    return ['settings' => $list, 'pin_set' => admin_pin() !== ''];
+    return ['settings' => $list, 'pin_set' => admin_pin_set($pdo)];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
@@ -43,11 +43,10 @@ if ($name === null || !isset(SETTINGS[$name])) {
 if (!in_array($value, ['0', '1'], true)) {
     json_fail('Value must be 1 (on) or 0 (off).');
 }
-if (admin_pin() === '') {
-    json_fail('Admin PIN is not set on the server. Add ADMIN_PIN to config/.env.php.', 403);
+if (!admin_pin_set($pdo)) {
+    json_fail(ADMIN_PIN_NOT_SET, 403);
 }
-if (!hash_equals(admin_pin(), $pin)) {
-    usleep(800000);   // slow down guessing
+if (!admin_pin_ok($pdo, $pin)) {   // waits 0.8 s when wrong
     log_action($pdo, 'admin', 'setting', 'rejected', 'Wrong admin PIN (' . SETTINGS[$name]['label'] . ').');
     json_fail('Wrong admin PIN.', 403);
 }

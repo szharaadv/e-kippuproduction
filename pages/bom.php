@@ -5,7 +5,7 @@ declare(strict_types=1);
  * /bom — Master BOM: fill in what the Excel import left empty (api/bom.php).
  *   By part:  Locator Moriawase, one per parts code — saved for every model that uses the part
  *   By model: qty per model, add or remove a part
- * Opens only after the admin PIN (ADMIN_PIN in config/.env.php); the server checks it on every call.
+ * Opens only after the admin PIN; the server checks it on every call. No PIN yet → the gate sets it, once (api/admin_pin.php).
  */
 
 require __DIR__ . '/_layout.php';
@@ -16,11 +16,12 @@ page_start('Master BOM', [['Picking list per model — fill in empty Locator Mor
 <main class="wrap page-main stack bom" id="bom">
   <form class="card bom-gate" id="gate" autocomplete="off" hidden>
     <span class="bom-gate-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
-    <h2>Master BOM is locked</h2>
-    <p>Enter the admin PIN to open it.</p>
+    <h2 id="gate-title">Master BOM is locked</h2>
+    <p id="gate-text">Enter the admin PIN to open it.</p>
     <input type="password" id="gate-pin" inputmode="numeric" placeholder="PIN" autocomplete="new-password" aria-label="Admin PIN">
+    <input type="password" id="gate-pin2" inputmode="numeric" placeholder="Type it again" autocomplete="new-password" aria-label="Type the PIN again" hidden>
     <p class="bom-gate-err" id="gate-err" role="alert"></p>
-    <button class="btn btn-primary" type="submit">Open</button>
+    <button class="btn btn-primary" type="submit" id="gate-btn">Open</button>
   </form>
 
   <div class="stack" id="content" hidden>

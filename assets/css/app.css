@@ -831,6 +831,7 @@ button.rm-part { cursor: pointer; }
   width: 100%; min-height: 56px; margin-top: 8px; padding: 0 16px; text-align: center; letter-spacing: .4em;
   border: 1px solid var(--border-strong); border-radius: var(--r-ctl); font: 700 22px var(--mono);
 }
+.bom-gate input::placeholder { letter-spacing: normal; font: 500 16px var(--font); color: var(--faint); }
 .bom-gate input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(17,17,19,.06); }
 .bom-gate .bom-gate-err { min-height: 20px; color: var(--error); font-weight: 600; }
 .bom-gate .btn { width: 100%; }

@@ -18,6 +18,10 @@ return [
     // (".TF105N-L G1618K"). The card's other barcodes are rejected. '' = accept any Model + S/N barcode.
     'BARCODE_PREFIX' => '.',
 
+    // PIN for /admin (feature switches, e.g. "Leak Test needs OP1 scan first") and to open the Master BOM (/bom).
+    // '' = switches can't be changed and /bom stays locked.
+    'ADMIN_PIN' => '',
+
     // Production plan (only used when CARD_SOURCE = 'master'): Item Code, Sebango, Plan Date, Seq.
     // Leave PLAN_DB_HOST/USER/PASS empty to use the same server and login as above.
     // Set PLAN_ENABLED => false to use only the assembly_cards table (CSV import).
@@ -29,6 +33,4 @@ return [
     'PLAN_DB_PASS' => '',
     'PLAN_TABLE'   => 'production_plan',
 
-    // PIN asked when changing the Master BOM (/bom). '' = changes are refused until a PIN is set.
-    'ADMIN_PIN' => '',
 ];

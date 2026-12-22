@@ -38,6 +38,18 @@ const MP_TARGET = ['leak' => 'Packing', 'fab' => 'Fabrikasi'];
 
 // A station that only builds certain models: the Item Code must start with this (checked on every request)
 const STATION_MODEL_PREFIX = ['fab' => 'YTG'];
+// Admin switches (/admin, table app_settings). Values are '1' (on) / '0' (off).
+const SETTINGS = [
+    'leak_requires_op1' => [
+        'label'   => 'Leak Test needs OP1 scan first',
+        'help'    => 'ON: Leak Test only accepts a S/N that was already scanned at OP1 (order OP1 → Leak Test). '
+                   . 'OFF: Leak Test and OP1 scan independently.',
+        'default' => '0',
+    ],
+];
+// Order lock: [station => [station that must have scanned the S/N first, admin switch that turns the lock on]]
+// (engine goes OP1 → Leak Test; only enforced while the switch is ON).
+const STATION_REQUIRES = ['leak' => ['op1', 'leak_requires_op1']];
 
 // ---------- response ----------
 
@@ -482,6 +494,42 @@ function reject(PDO $pdo, string $location, string $action, string $message, ?in
     json_fail($message);
 }
 
+// ---------- admin settings (/admin) ----------
+
+/**
+ * All admin switches: [name => ['value' => '1'|'0', 'updated_at' => ?, 'updated_by' => ?]].
+ * Before migration 2026-12-07-settings.sql has run (no app_settings table) every switch uses its default,
+ * so the app keeps working.
+ */
+function settings_all(PDO $pdo): array
+{
+    $out = [];
+    foreach (SETTINGS as $name => $s) {
+        $out[$name] = ['value' => $s['default'], 'updated_at' => null, 'updated_by' => null];
+    }
+    try {
+        foreach ($pdo->query('SELECT name, value, updated_at, updated_by FROM app_settings') as $r) {
+            if (isset($out[$r['name']])) {
+                $out[$r['name']] = ['value' => $r['value'], 'updated_at' => $r['updated_at'], 'updated_by' => $r['updated_by']];
+            }
+        }
+    } catch (PDOException $e) {
+        // table missing → defaults
+    }
+    return $out;
+}
+
+function setting_on(PDO $pdo, string $name): bool
+{
+    return (settings_all($pdo)[$name]['value'] ?? '0') === '1';
+}
+
+/** ADMIN_PIN from config/.env.php ('' = admin switches can't be changed). */
+function admin_pin(): string
+{
+    return (string)(app_config()['ADMIN_PIN'] ?? '');
+}
+
 // ---------- shared actions (used by several endpoints) ----------
 
 /**
@@ -515,6 +563,17 @@ function create_request(PDO $pdo, string $station, ?string $barcode): array
     $st->execute([$station, $card['serial_no']]);
     if ($id = $st->fetchColumn()) {
         reject($pdo, $station, 'create', $dupMsg, (int)$id, $barcode);
+    }
+
+    [$before, $switch] = STATION_REQUIRES[$station] ?? [null, null];
+    if ($before !== null && setting_on($pdo, $switch)) {
+        $st = $pdo->prepare('SELECT id FROM requests WHERE station = ? AND serial_no = ?');
+        $st->execute([$before, $card['serial_no']]);
+        if (!$st->fetchColumn()) {
+            $prev = STATIONS[$before]['label'];
+            reject($pdo, $station, 'create',
+                "S/N {$card['serial_no']} has not been scanned at $prev yet — scan it at $prev first, then at $label.", null, $barcode);
+        }
     }
 
     try {
@@ -616,13 +675,6 @@ function confirm_request(PDO $pdo, string $dest, ?string $barcode, ?int $id): ar
 
 // ---------- picking list (Picking Yard, Leak Test requests) ----------
 
-/** Leak Test requests need every BOM part ticked before Picking Yard can send. OP1 has no BOM (yet). */
-/** Admin PIN from config/.env.php ('' = not set) */
-function admin_pin(): string
-{
-    return (string)(app_config()['ADMIN_PIN'] ?? '');
-}
-
 /** Stops with 403 unless the request carries the right admin PIN (header X-Admin-Pin, or param `pin`). */
 function require_admin_pin(): void
 {
@@ -636,6 +688,7 @@ function require_admin_pin(): void
     }
 }
 
+/** Leak Test requests need every BOM part ticked before Picking Yard can send. OP1 has no BOM (yet). */
 function needs_picking(array $r): bool
 {
     return $r['station'] === 'leak';

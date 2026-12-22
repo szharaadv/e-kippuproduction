@@ -40,5 +40,8 @@ RewriteRule ^log/?$ pages/log.php [L,QSA]
 # Master BOM: fill in empty Locator Moriawase / qty of the imported BOM
 RewriteRule ^bom/?$ pages/bom.php [L,QSA]
 
+# Admin feature switches (changing one needs ADMIN_PIN)
+RewriteRule ^admin/?$ pages/admin.php [L,QSA]
+
 # Specs and design files are not public
 RewriteRule ^(docs|design)(/|$) - [F,L]

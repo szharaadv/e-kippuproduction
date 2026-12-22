@@ -22,6 +22,7 @@ const APPS = [
     'fabrikasi/receive' => ['Fabrikasi · Receive',     'Fab Receive', 'fab', '#6D28D9'],
     'log'               => ['Activity Log',            'Log',        'neutral', '#18181B'],
     'bom'               => ['Master BOM',              'BOM',        'neutral', '#18181B'],
+    'admin'             => ['Admin Settings',          'Admin',      'neutral', '#18181B'],
 ];
 
 $p = (string)($_GET['p'] ?? '');

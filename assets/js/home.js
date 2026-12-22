@@ -23,5 +23,53 @@
     });
   }
 
-  poll(load);
+  // ---------- header admin switch: "Leak Test needs OP1 scan first" ----------
+  // Locked until a PIN is typed; after every click (OK or wrong PIN) the PIN is cleared and the switch locks again.
+  const SETTING = 'leak_requires_op1';
+  const pin = document.getElementById('hdr-pin');
+  const sw = document.getElementById('hdr-switch');
+  let saving = false;
+
+  function showSwitch(on) {
+    sw.setAttribute('aria-checked', String(on));
+    sw.querySelector('.hdr-switch-text').textContent = on ? 'ON' : 'OFF';
+  }
+  function lock() {
+    pin.value = '';
+    sw.disabled = true;
+  }
+  async function loadSwitch() {
+    if (saving) return;
+    const s = (await api('settings.php')).data.settings.find((x) => x.name === SETTING);
+    if (s) {
+      showSwitch(s.on);
+      sw.title = (s.on ? 'ON: Leak Test only accepts S/Ns already scanned at OP1' : 'OFF: Leak Test and OP1 scan independently') +
+        (s.updated ? ' · changed ' + s.updated + (s.updated_by ? ' by ' + s.updated_by : '') : '');
+    }
+  }
+
+  if (sw) {
+    pin.addEventListener('input', () => { sw.disabled = pin.value.trim() === ''; });
+    document.getElementById('hdr-admin').addEventListener('submit', (e) => { e.preventDefault(); if (!sw.disabled) sw.click(); });
+    sw.addEventListener('click', async () => {
+      const code = pin.value.trim();
+      if (!code || saving) return;
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      saving = true;
+      sw.disabled = true;
+      try {
+        const res = await api('settings.php', { data: { name: SETTING, value: on ? '1' : '0', pin: code } });
+        const s = res.data.settings.find((x) => x.name === SETTING);
+        showSwitch(s ? s.on : on);
+        App.successPop(on ? 'Switched ON' : 'Switched OFF', res.message);
+      } catch (err) {
+        App.toast(err.message);
+      } finally {
+        saving = false;
+        lock();   // the PIN is needed again for the next change
+      }
+    });
+  }
+
+  poll(async () => { await load(); if (sw) await loadSwitch(); });
 })();

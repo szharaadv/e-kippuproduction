@@ -461,6 +461,28 @@ body.has-select-bar .page-main { padding-bottom: 120px; }
   font-size: 13px; font-weight: 700; cursor: pointer;
 }
 .install-btn:hover { background: rgba(255,255,255,.12); }
+
+/* Home header: admin switch "OP1 → Leak Test" (locked until the PIN is typed) */
+.hdr-admin {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; margin: 0;
+  border: 1.5px solid rgba(255,255,255,.35); border-radius: var(--r-pill); color: #fff;
+}
+.hdr-admin-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.hdr-admin input {
+  width: 72px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-pill);
+  background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 14px; font-weight: 700; letter-spacing: .1em;
+}
+.hdr-admin input::placeholder { color: rgba(255,255,255,.55); letter-spacing: 0; font-weight: 600; }
+.hdr-admin input:focus { outline: 2px solid rgba(255,255,255,.6); }
+.hdr-switch {
+  position: relative; display: inline-flex; align-items: center; justify-content: flex-end; width: 72px; height: 32px; padding: 0 10px;
+  border: 0; border-radius: var(--r-pill); background: #52525B; color: #fff; font: inherit; font-size: 12px; font-weight: 800;
+  cursor: pointer; transition: background .15s, opacity .15s;
+}
+.hdr-knob { position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
+.hdr-switch[aria-checked="true"] { background: #16A34A; justify-content: flex-start; }
+.hdr-switch[aria-checked="true"] .hdr-knob { left: 44px; }
+.hdr-switch:disabled { opacity: .45; cursor: not-allowed; }
 /* Installed (full screen): leave room for a notch / status bar on iPad */
 @media (display-mode: fullscreen), (display-mode: standalone) {
   .app-header { padding-top: env(safe-area-inset-top); }
@@ -503,6 +525,7 @@ a.brand:hover .brand-mark { transform: rotate(45deg); }
   background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card); color: var(--ink); text-decoration: none;
 }
 .home-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.home-side.home-links { flex-direction: row; justify-content: flex-end; align-items: center; }
 .home-log:hover { border-color: var(--ink); }
 .home-log span { display: flex; flex-direction: column; line-height: 1.2; }
 .home-log small { font-size: 12px; color: var(--muted); }
@@ -573,7 +596,58 @@ a.loc:active { transform: translateY(0); }
   border-radius: var(--r-pill); font-size: 13px; font-weight: 700; background: #F4F4F5; color: #52525B;
 }
 .scanner-chip[data-state="scanner"] { background: #DCFCE7; color: #15803D; }
-.scanner-chip[data-state="manual"]  { background: #FEF3C7; color: #B45309; }
+.scanner-chip[data-state="manual"],
+.scanner-chip[data-state="stale"]   { background: #FEF3C7; color: #B45309; }
+.scanner-chip[data-state="waiting"] { background: #F4F4F5; color: #3F3F46; }
+.scanner-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+/* "searching": pulsing dot while no scan has come in yet */
+.scanner-chip[data-state="waiting"] .scanner-dot { background: #71717A; animation: scanner-search 1.2s ease-in-out infinite; }
+.scanner-chip[data-state="scanner"] .scanner-dot { background: #16A34A; box-shadow: 0 0 0 3px rgba(22,163,74,.25); }
+.scanner-chip[data-state="stale"] .scanner-dot,
+.scanner-chip[data-state="manual"] .scanner-dot { background: #D97706; }
+@keyframes scanner-search {
+  0%, 100% { opacity: .25; transform: scale(.8); }
+  50%      { opacity: 1;   transform: scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) { .scanner-chip[data-state="waiting"] .scanner-dot { animation: none; } }
+.rule-chip {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border-radius: var(--r-pill); font-size: 13px; font-weight: 700; background: #EAF0FE; color: #1D4ED8;
+}
+.rule-chip[hidden] { display: none; }
+
+/* Home: Activity Log card + small Admin link under it */
+.home-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.home-admin { font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: none; }
+.home-admin:hover { color: var(--ink); text-decoration: underline; }
+
+/* /admin — feature switches */
+.admin-pin { padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; }
+.admin-pin .lf { min-width: 260px; }
+.admin-note { margin: 0; font-size: 13px; color: var(--muted); }
+.admin-note.is-warn { color: #B45309; font-weight: 700; }
+.admin-list { list-style: none; margin: 0; padding: 0; }
+.admin-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 24px; border-top: 1px solid var(--border); }
+.admin-row:first-child { border-top: 0; }
+.admin-text b { font-size: 17px; font-weight: 800; }
+.admin-text p { margin: 6px 0 4px; font-size: 14px; color: var(--muted); max-width: 640px; }
+.admin-text small { font-size: 12px; color: var(--muted); }
+.switch {
+  flex: none; position: relative; display: inline-flex; align-items: center; width: 108px; height: 48px; padding: 0 16px;
+  border: 0; border-radius: var(--r-pill); background: #E4E4E7; color: #52525B; font: inherit; font-weight: 800; font-size: 15px;
+  cursor: pointer; justify-content: flex-end; transition: background .15s;
+}
+.switch-knob {
+  position: absolute; left: 6px; top: 6px; width: 36px; height: 36px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s;
+}
+.switch[aria-checked="true"] { background: #15803D; color: #fff; justify-content: flex-start; }
+.switch[aria-checked="true"] .switch-knob { left: 66px; }
+.switch:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 640px) {
+  .home-side { align-items: stretch; width: 100%; }
+  .admin-row { flex-direction: column; align-items: flex-start; }
+}
 
 /* ======================================================================
    Moriawase: tell Leak Test and Fabrikasi apart at a glance

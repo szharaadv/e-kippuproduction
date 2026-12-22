@@ -10,6 +10,7 @@
   const from = root.dataset.from;              // 'Picking Yard' | 'Moriawase Packing'
   const view = { 'sub-assy': 'sa', packing: 'pk', fabrikasi: 'fr' }[dest];
   const input = $('scan-input');
+  const scanner = App.scannerStatus(input, $('scanner-chip'));   // Bluetooth scanner status chip
   const errBox = $('scan-error');
   let today = '';
   let last = null;
@@ -104,6 +105,7 @@
   async function confirmScan() {
     const barcode = input.value.trim();
     if (!barcode) { showError('Scan the Assembly Card barcode first.'); focusInput(); return; }
+    scanner.note();
     flash('');
     try {
       confirmed(await busy($('scan-btn'), api('confirm.php', { data: { dest, barcode } })));

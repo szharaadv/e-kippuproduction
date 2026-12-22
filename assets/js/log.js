@@ -7,8 +7,9 @@
   const LOCATIONS = {
     leak: 'Leak Test', op1: 'OP1', fab: 'Fabrikasi', 'picking-yard': 'Picking Yard',
     moriawase: 'Moriawase Packing', 'sub-assy': 'Sub Assy', packing: 'Packing', fabrikasi: 'Fabrikasi (receive)',
+    admin: 'Admin',
   };
-  const ACTIONS = { scan: 'Scan', create: 'Request', prepare: 'Prepare', send: 'Send', receive: 'Receive', confirm: 'Confirm' };
+  const ACTIONS = { scan: 'Scan', create: 'Request', prepare: 'Prepare', send: 'Send', receive: 'Receive', confirm: 'Confirm', setting: 'Setting' };
 
   // Filters live in the URL so a supervisor can share a link to a specific view
   const qs = new URLSearchParams(location.search);

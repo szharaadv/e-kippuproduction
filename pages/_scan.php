@@ -45,10 +45,12 @@ function render_scan(string $station): void
         <label for="scan-input">Scan Assembly Card</label>
         <span><?= e($hint) ?></span>
       </div>
-      <!-- Bluetooth scanner status: worked out from how fast the barcode characters arrive (see scan.js) -->
-      <div class="scanner-chip" id="scanner-chip" data-state="idle" role="status" aria-live="polite">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
-        <span class="scanner-text">Scanner: scan a card to test</span>
+      <!-- Bluetooth scanner status: worked out from how fast the barcode characters arrive (common.js) -->
+      <?php scanner_chip() ?>
+      <!-- Order lock switched on by admin (/admin): only S/Ns already scanned at the previous station -->
+      <div class="rule-chip" id="rule-chip" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <span class="rule-text"></span>
       </div>
       <form class="scan-row" id="scan-form" autocomplete="off">
         <div class="scan-field">

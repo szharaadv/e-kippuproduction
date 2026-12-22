@@ -1,1 +1,3 @@
-config/.env.php
+# Kredensial: semua config/.env*.php diabaikan, kecuali contohnya.
+config/.env*.php
+!config/.env.example.php

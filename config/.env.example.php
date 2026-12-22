@@ -28,4 +28,7 @@ return [
     'PLAN_DB_USER' => '',
     'PLAN_DB_PASS' => '',
     'PLAN_TABLE'   => 'production_plan',
+
+    // PIN asked when changing the Master BOM (/bom). '' = changes are refused until a PIN is set.
+    'ADMIN_PIN' => '',
 ];

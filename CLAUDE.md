@@ -18,11 +18,13 @@ Project ini adalah sistem **E-Moriawase** (PT Yanmar Diesel Indonesia): scan bar
 config/db.php           koneksi PDO (baca dari config/.env.php, jangan commit kredensial)
 api/                    endpoint JSON (lihat SPEC §6)
 pages/                  home.php (/ = pilih lokasi), leaktest.php, op1.php, fabrikasi.php (shared _scan.php), picking-yard.php (?station=leak|op1),
-                        moriawase.php, sub-assy.php, packing.php, fabrikasi-receive.php (shared _receive.php), log.php
+                        pick-list.php (picking list BOM: /leaktest/py/pick, /moriawase-pack/parts),
+                        moriawase.php, sub-assy.php, packing.php, fabrikasi-receive.php (shared _receive.php), log.php,
+                        bom.php (/bom: Master BOM, isi Locator Moriawase / qty yang kosong)
 assets/css/app.css      design tokens + komponen (SPEC §7)
 assets/js/              satu file per layar + common.js (fetch, polling, toast)
 .htaccess               rewrite / (home); /leaktest → /leaktest/py → /moriawase-pack → /packing; /op1 → /op1/py → /subassy;
-                        /fabrikasi → /moriawase-pack → /fabrikasi/receive; /log
+                        /fabrikasi → /moriawase-pack → /fabrikasi/receive; /log; /bom
                         (old /scan, /picking-yard, /moriawase, /sub-assy redirect)
 manifest.php, sw.js     install station sebagai app layar penuh di tablet (manifest per station, SW tanpa cache)
 assets/icons/           ikon app per warna line (dibuat: php tools/make-icons.php)

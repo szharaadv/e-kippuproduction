@@ -17,12 +17,13 @@
    * Calls an API endpoint. Resolves with the full JSON ({ok, data, message}); rejects with ApiError.
    * api('list.php', { query: {view: 'scan'} })
    * api('request_create.php', { data: {station, barcode} })   // POST
+   * api('bom.php', { query, headers: {'X-Admin-Pin': pin} })   // extra request headers
    */
   async function api(endpoint, opts = {}) {
     const url = new URL(base + '/api/' + endpoint, location.origin);
     Object.entries(opts.query || {}).forEach(([k, v]) => { if (v != null && v !== '') url.searchParams.set(k, v); });
 
-    const init = { headers: { Accept: 'application/json' }, cache: 'no-store' };
+    const init = { headers: Object.assign({ Accept: 'application/json' }, opts.headers), cache: 'no-store' };
     if (opts.data) {
       init.method = 'POST';
       init.headers['Content-Type'] = 'application/json';

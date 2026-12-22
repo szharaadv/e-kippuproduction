@@ -13,6 +13,9 @@ RewriteRule ^$ pages/home.php [L,QSA]
 RewriteRule ^(leaktest|op1|fabrikasi)/?$ pages/$1.php [L,QSA]
 RewriteRule ^fabrikasi/receive/?$ pages/fabrikasi-receive.php [L,QSA]
 RewriteRule ^leaktest/py/?$ pages/picking-yard.php?station=leak [L,QSA]
+# Picking list of one request (?id=…): Picking Yard ticks parts, Moriawase only views
+RewriteRule ^leaktest/py/pick/?$ pages/pick-list.php?from=py [L,QSA]
+RewriteRule ^moriawase-pack/parts/?$ pages/pick-list.php?from=mp [L,QSA]
 RewriteRule ^op1/py/?$ pages/picking-yard.php?station=op1 [L,QSA]
 RewriteRule ^moriawase-pack/?$ pages/moriawase.php [L,QSA]
 RewriteRule ^subassy/?$ pages/sub-assy.php [L,QSA]
@@ -33,6 +36,9 @@ RewriteRule ^sub-assy/?$ %1subassy [R=302,L]
 
 # Activity log for supervisors (read-only)
 RewriteRule ^log/?$ pages/log.php [L,QSA]
+
+# Master BOM: fill in empty Locator Moriawase / qty of the imported BOM
+RewriteRule ^bom/?$ pages/bom.php [L,QSA]
 
 # Specs and design files are not public
 RewriteRule ^(docs|design)(/|$) - [F,L]

@@ -57,13 +57,15 @@
       : '<div class="task">' + MP_LABEL + '<span class="task-state">Not prepared</span>' + btn('data-prepare', r.id, 'Mark as Prepared') + '</div>';
     if (r.station === 'fab') return '<div class="tasks one">' + prep + '</div>';
 
+    // Read-only parts list, to check what arrives from Picking Yard
+    const parts = selecting ? '' : '<a class="task-link" href="' + esc(App.base) + '/moriawase-pack/parts?id=' + r.id + '">View parts list</a>';
     let py;
     if (r.py_stage === 'delivered') {
-      py = '<div class="task done">' + PY_LABEL + '<span class="task-state">' + CHECK + ' Received · ' + esc(r.mp_received_time) + '</span></div>';
+      py = '<div class="task done">' + PY_LABEL + '<span class="task-state">' + CHECK + ' Received · ' + esc(r.mp_received_time) + '</span>' + parts + '</div>';
     } else if (r.py_stage === 'delivery') {
-      py = '<div class="task delivery">' + PY_LABEL + '<span class="task-state">Delivery · sent ' + esc(r.py_sent_time) + '</span>' + btn('data-receive', r.id, 'Receive') + '</div>';
+      py = '<div class="task delivery">' + PY_LABEL + '<span class="task-state">Delivery · sent ' + esc(r.py_sent_time) + '</span>' + btn('data-receive', r.id, 'Receive') + parts + '</div>';
     } else {
-      py = '<div class="task wait">' + PY_LABEL + '<span class="task-state">Waiting for Picking Yard</span></div>';
+      py = '<div class="task wait">' + PY_LABEL + '<span class="task-state">Waiting for Picking Yard</span>' + parts + '</div>';
     }
     return '<div class="tasks">' + py + prep + '</div>';
   }

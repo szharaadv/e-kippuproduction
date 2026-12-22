@@ -25,7 +25,10 @@
 
   function cardHtml(r) {
     let foot;
-    if (r.py_stage === 'waiting') {
+    if (r.py_stage === 'waiting' && r.station === 'leak') {
+      // Leak Test: open the picking list first; Confirm Send is on that page
+      foot = '<a class="btn btn-primary" href="' + esc(App.base) + '/leaktest/py/pick?id=' + r.id + '">Send to ' + esc(r.dest_label) + '</a>';
+    } else if (r.py_stage === 'waiting') {
       foot = '<button type="button" class="btn btn-primary' + (isBusy(r.id) ? ' is-busy' : '') + '" data-send="' + r.id + '">Send to ' + esc(r.dest_label) + '</button>';
     } else if (r.py_stage === 'delivery') {
       foot = '<p class="note">Delivery to ' + esc(r.dest_label) + ' · sent ' + esc(r.py_sent_time) + '</p>';

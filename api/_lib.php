@@ -613,3 +613,76 @@ function confirm_request(PDO $pdo, string $dest, ?string $barcode, ?int $id): ar
     log_action($pdo, $dest, 'confirm', 'ok', $msg, $id, $barcode);
     return [format_request(fetch_request($pdo, $id)), $msg];
 }
+
+// ---------- picking list (Picking Yard, Leak Test requests) ----------
+
+/** Leak Test requests need every BOM part ticked before Picking Yard can send. OP1 has no BOM (yet). */
+/** Admin PIN from config/.env.php ('' = not set) */
+function admin_pin(): string
+{
+    return (string)(app_config()['ADMIN_PIN'] ?? '');
+}
+
+/** Stops with 403 unless the request carries the right admin PIN (header X-Admin-Pin, or param `pin`). */
+function require_admin_pin(): void
+{
+    if (admin_pin() === '') {
+        json_fail('Admin PIN is not set on the server. Add ADMIN_PIN to config/.env.php.', 403);
+    }
+    $pin = (string)($_SERVER['HTTP_X_ADMIN_PIN'] ?? param('pin') ?? '');   // header: keeps the PIN out of URLs and access logs
+    if (!hash_equals(admin_pin(), $pin)) {
+        usleep(800000);   // slow down guessing
+        json_fail('Wrong admin PIN.', 403);
+    }
+}
+
+function needs_picking(array $r): bool
+{
+    return $r['station'] === 'leak';
+}
+
+/**
+ * Splits a Moriawase locator, "P04-R28/U3/T1/B": R = rack number, U = box along the rack, T = level
+ * (4 = top, 1 = bottom), letter = position in the box. Null when empty or in another format.
+ */
+function parse_locator(?string $loc): ?array
+{
+    if (!preg_match('~R(\d+)/U(\d+)/T(\d+)/([A-Z]+)$~i', (string)$loc, $m)) {
+        return null;
+    }
+    return ['rack' => (int)$m[1], 'box' => (int)$m[2], 'level' => (int)$m[3], 'pos' => strtoupper($m[4])];
+}
+
+/**
+ * BOM parts of this request's model with their ticked state, in walking order: rack, box, level, position
+ * of the Moriawase locator; parts without one come last.
+ * The model must be exactly the BOM's model: TF70-IV and TF70L-IV are different lists. Empty = no BOM.
+ */
+function pick_parts(PDO $pdo, array $r): array
+{
+    $st = $pdo->prepare('SELECT b.parts_code, b.description, b.locator, b.locator_mp, b.pic, b.qty, p.picked_at
+                         FROM bom_parts b
+                         LEFT JOIN request_picks p ON p.request_id = ? AND p.parts_code = b.parts_code
+                         WHERE b.item_code = ?
+                         ORDER BY b.parts_code');
+    $st->execute([$r['id'], $r['item_code']]);
+    $parts = array_map(fn($p) => [
+        'parts_code'  => $p['parts_code'],
+        'description' => $p['description'],
+        'locator'     => $p['locator'],
+        'locator_mp'  => $p['locator_mp'],
+        'place'       => parse_locator($p['locator_mp']),
+        'pic'         => $p['pic'],
+        'qty'         => $p['qty'] === null ? null : (int)$p['qty'],   // null = still to fill in at /bom
+        'picked'      => $p['picked_at'] !== null,
+        'picked_time' => hm($p['picked_at']),
+    ], $st->fetchAll());
+    $key = fn($p) => $p['place'] ? [0, ...array_values($p['place'])] : [1, 0, 0, 0, ''];
+    usort($parts, fn($a, $b) => $key($a) <=> $key($b));   // stable: ties stay in parts_code order
+    return $parts;
+}
+
+function no_bom_message(array $r): string
+{
+    return "BOM not found for model {$r['item_code']} — it cannot be sent until the BOM is imported.";
+}

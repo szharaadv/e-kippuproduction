@@ -40,14 +40,15 @@ const LINE_COLORS = [
  * @param string $title  Station name (shown large in the coloured header bar)
  * @param array  $flow   [['Leak Test', false], ['Picking Yard', true], ...]  true = current station
  * @param string $line   leak | op1 | fab | mp | neutral — colour of the header bar
+ * @param ?string $station  route of the station a sub-page belongs to (picking list → "leaktest/py"); null = this URL
  */
-function page_start(string $title, array $flow, string $line = 'neutral'): void
+function page_start(string $title, array $flow, string $line = 'neutral', ?string $station = null): void
 {
     global $APP_BASE;
     $line = isset(LINE_COLORS[$line]) ? $line : 'neutral';
     // Route of this page ("leaktest/py") → its own install manifest (manifest.php validates it)
     $path = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-    $route = trim(substr($path, strlen($APP_BASE)), '/');
+    $route = $station ?? trim(substr($path, strlen($APP_BASE)), '/');
     ?>
 <!doctype html>
 <html lang="en">

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * GET manifest.php?p=leaktest|op1|fabrikasi|leaktest/py|op1/py|moriawase-pack|packing|subassy|fabrikasi/receive|log
+ * GET manifest.php?p=leaktest|op1|fabrikasi|leaktest/py|op1/py|moriawase-pack|packing|subassy|fabrikasi/receive|log|bom
  * Web app manifest for ONE station, so a tablet can "install" that station to its home screen:
  * it then opens full screen (no browser bar) straight on its own page, with an icon in the line colour.
  * Each station has its own manifest id, so several stations can be installed side by side.
@@ -21,6 +21,7 @@ const APPS = [
     'subassy'           => ['Sub Assy',                'Sub Assy',   'op1',  '#1D4ED8'],
     'fabrikasi/receive' => ['Fabrikasi · Receive',     'Fab Receive', 'fab', '#6D28D9'],
     'log'               => ['Activity Log',            'Log',        'neutral', '#18181B'],
+    'bom'               => ['Master BOM',              'BOM',        'neutral', '#18181B'],
 ];
 
 $p = (string)($_GET['p'] ?? '');

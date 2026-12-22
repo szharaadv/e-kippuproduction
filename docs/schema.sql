@@ -65,6 +65,31 @@ CREATE TABLE request_logs (
   KEY idx_created (created_at)
 ) ENGINE=InnoDB;
 
+-- Picking list: BOM per model (tools/import-bom.php) + parts ticked per request
+CREATE TABLE bom_parts (
+  item_code    VARCHAR(40)  NOT NULL,          -- model, exactly as in the barcode (TF70H, TF70L-IV)
+  parts_code   VARCHAR(40)  NOT NULL,          -- 105300-44451
+  description  VARCHAR(120) NOT NULL,
+  locator      VARCHAR(40)  NULL,              -- SY1-FA-41
+  locator_mp   VARCHAR(40)  NULL,              -- "Locator Moriawase": P03-R11/U3/T1/C
+  pic          VARCHAR(40)  NULL,
+  op_assy      VARCHAR(40)  NULL,
+  qty          INT UNSIGNED NULL,              -- per unit; empty = still to be filled in at /bom (blocks sending)
+  updated_at   DATETIME     NULL,              -- last edit on /bom (empty = as imported)
+  updated_by   VARCHAR(50)  NULL,
+  PRIMARY KEY (item_code, parts_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One row = this part has been picked for this request (unticking deletes the row)
+CREATE TABLE request_picks (
+  request_id   BIGINT UNSIGNED NOT NULL,
+  parts_code   VARCHAR(40)  NOT NULL,
+  picked_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  picked_by    VARCHAR(50)  NULL,
+  PRIMARY KEY (request_id, parts_code),
+  CONSTRAINT fk_picks_request FOREIGN KEY (request_id) REFERENCES requests (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Contoh data dari kartu yang dilampirkan
 INSERT INTO assembly_cards (serial_no, item_code, model_short, sebango, plan_date, process_division, seq, sales_order)
 VALUES ('G1422G', 'TF150NL-PRFM2', 'TF150NL-PR2', '015D', '2026-07-16', 'WE-200-01', 1, '11914432');

@@ -47,10 +47,16 @@ page_start('Choose location', [], 'neutral');
       <h2 class="home-title">Where are you working?</h2>
       <p class="home-text">Choose your location. Each tablet keeps one location open — or install it as a full-screen app.</p>
     </div>
-    <a class="home-log" href="<?= e($APP_BASE) ?>/log">
-      <?= home_icon('list') ?>
-      <span><b>Activity Log</b><small data-count="log">–</small></span>
-    </a>
+    <div class="home-links">
+      <a class="home-log" href="<?= e($APP_BASE) ?>/log">
+        <?= home_icon('list') ?>
+        <span><b>Activity Log</b><small data-count="log">–</small></span>
+      </a>
+      <a class="home-log" href="<?= e($APP_BASE) ?>/bom">
+        <?= home_icon('box') ?>
+        <span><b>Master BOM</b><small>Picking list per model</small></span>
+      </a>
+    </div>
   </section>
 
   <div class="loc-grid">

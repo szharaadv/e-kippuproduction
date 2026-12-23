@@ -166,8 +166,8 @@
     paintList('queue', $('queue-body'), d.queue.map(queueRow), 'Tidak ada antrian');
 
     // Left card: everything still waiting to be taken in, from any day — it is a list of work,
-    // not a list of today. Right card: what went all the way through today.
-    $('sent-count').textContent = d.sentCount + ' unit outstanding';
+    // not a list of today, so its counter says only how many, with no period after it.
+    $('sent-count').textContent = d.sentCount + ' unit';
     paintList('sent', $('sent-body'), d.sentToday.map(sentRow), 'Semua sudah diterima');
 
     $('done-count').textContent = d.doneCount + ' unit hari ini';

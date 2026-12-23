@@ -66,7 +66,7 @@ $demo = in_array($_GET['demo'] ?? '', ['1', 'empty'], true);
              station has taken in, so the day's finished work is visible without reading times. -->
         <div class="tvc-sent">
           <section class="tvl tvl-sent" id="sent-panel">
-            <div class="tvl-head"><b>Sudah Dikirim</b><span id="sent-count">0 unit outstanding</span></div>
+            <div class="tvl-head"><b>Sudah Dikirim</b><span id="sent-count">0 unit</span></div>
             <div class="tvl-cols">
               <span>No</span><span>Model</span><span>SN</span><span>Dikirim</span>
               <span>Moriawase<small>Jam diterima</small></span>

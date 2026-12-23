@@ -1,7 +1,7 @@
 /* /leaktest/py/pick — tick every BOM part, then Confirm Send. /moriawase-pack/parts — same list, read-only */
 (function () {
   'use strict';
-  const { api, esc, toast, poll, successPop, prepTimer } = App;
+  const { api, esc, toast, poll, successPop } = App;
 
   document.body.classList.add('page-pick');     // fixed layout: only the rack map scrolls (app.css)
 
@@ -17,6 +17,35 @@
   const saving = new Set();         // parts_code being saved
 
   const canPick = () => !viewOnly && data.request.py_status === 'menunggu';
+
+  // ---------- Preparing Time ----------
+  // Runs from the moment this list was opened from the Picking Yard board, which is also when the
+  // 43" TV switched to this engine (api/pick_list.php), so both show the same number. The server
+  // sends the seconds left; the tablet counts them down itself, so the value moves every second
+  // instead of jumping each time the list reloads.
+  let prep = null;                    // { seconds, warn, at }
+
+  const prepLeft   = () => prep.seconds - Math.round((Date.now() - prep.at) / 1000);
+  const prepStatus = (l) => (l <= 0 ? 'late' : (l <= prep.warn ? 'warning' : 'normal'));
+  const mmss = (s) => (s < 0 ? '-' : '') + Math.floor(Math.abs(s) / 60) + ':' + String(Math.abs(s) % 60).padStart(2, '0');
+
+  function prepHtml() {
+    if (!prep) return '';
+    const l = prepLeft();
+    return '<div class="kv-big pick-prep" id="prep" data-status="' + prepStatus(l) + '">' +
+             '<span class="kv-label">Preparing Time</span><b id="prep-value">' + mmss(l) + '</b>' +
+           '</div>';
+  }
+
+  // Between renders only the two values change, so the rest of the header is left alone
+  function paintPrep() {
+    const box = $('prep');
+    if (!box || !prep) return;
+    const l = prepLeft();
+    box.dataset.status = prepStatus(l);
+    $('prep-value').textContent = mmss(l);
+  }
+  setInterval(paintPrep, 1000);
 
   // ---------- rack map ----------
   // Moriawase locator P04-R28/U3/T1/B → rack 28, box U3 (column), level T1 (row), position B.
@@ -85,13 +114,19 @@
     if (!all.includes(current)) current = all.find((k) => !isDone(k)) ?? all[0];
     const i = all.indexOf(current);
     const here = inRack(current);
-    const arrow = (to, label, d) => '<button type="button" data-rack="' + (all[to] ?? '') + '" aria-label="' + label + '"' + (all[to] === undefined ? ' disabled' : '') + '>' +
-      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg></button>';
     const side = SIDE[(RACKS[current] || {}).side];
-    $('rack-nav').innerHTML = arrow(i - 1, 'Previous rack', 'M15 6l-6 6 6 6') +
-      '<span><b>' + rackName(current) + '</b> ' + (viewOnly ? here.length + ' parts' : here.filter((p) => p.picked).length + ' / ' + here.length + ' picked') +
-      ' <small>(' + (i + 1) + ' of ' + all.length + ')</small>' + (side ? '<em>' + side + '</em>' : '') + '</span>' +
-      arrow(i + 1, 'Next rack', 'M9 6l6 6-6 6');
+    const label = '<span><b>' + rackName(current) + '</b> ' +
+      (viewOnly ? here.length + ' parts' : here.filter((p) => p.picked).length + ' / ' + here.length + ' picked') +
+      ' <small>(' + (i + 1) + ' of ' + all.length + ')</small>' + (side ? '<em>' + side + '</em>' : '') + '</span>';
+    // No prev/next arrows while picking (decision Dec 2026): a rack is emptied before the next one
+    // opens, so the button at the bottom is the only way on. Jumping ahead is how a part gets left
+    // behind in a rack the picker already walked away from.
+    // Moriawase Packing only reads this list — nothing to finish there, so that view keeps them.
+    const arrow = (to, aria, d) => '<button type="button" data-rack="' + (all[to] ?? '') + '" aria-label="' + aria + '"' + (all[to] === undefined ? ' disabled' : '') + '>' +
+      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg></button>';
+    $('rack-nav').innerHTML = viewOnly
+      ? arrow(i - 1, 'Previous rack', 'M15 6l-6 6 6 6') + label + arrow(i + 1, 'Next rack', 'M9 6l6 6-6 6')
+      : label;
     $('parts').innerHTML = current === NO_RACK ? listHtml(current) : mapHtml(current);
   }
 
@@ -116,15 +151,13 @@
 
     $('head').hidden = false;
     $('head').innerHTML =
-      '<div class="pick-info">' +
       '<div class="kv-big"><span class="kv-label">Item Code</span><span class="pcard-item">' + esc(r.item_code) + '</span></div>' +
       '<div class="kv-big"><span class="kv-label">S/N</span><span class="pcard-item">' + esc(r.serial_no) + '</span></div>' +
       '<div class="kv-big"><span class="kv-label">Send to</span><span class="pick-dest">' + esc(r.dest_label) + '</span></div>' +
+      prepHtml() +
       '<div class="pick-progress"><span><b>' + (viewOnly ? total : done + ' / ' + total) + '</b> ' + (viewOnly ? 'parts' : 'picked') +
         (sent ? ' · sent ' + esc(r.py_sent_time) : '') + '</span>' +
-        (viewOnly ? '' : '<div class="pick-meter"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>') + '</div>' +
-      '</div>' +
-      prepTimer(r.prep_timer, data.at);
+        (viewOnly ? '' : '<div class="pick-meter"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>') + '</div>';
 
     // Keep keyboard focus on the same part across re-renders
     const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.part : null;
@@ -158,7 +191,8 @@
     const before = edits;
     let res;
     try {
-      res = await api('pick_list.php', { query: { id } });
+      // from=py tells the server this is the Picking Yard, so the 43" TV follows this engine
+      res = await api('pick_list.php', { query: { id, from: viewOnly ? 'mp' : 'py' } });
     } catch (e) {
       if (e.status !== 422) throw e;          // connection problem: the poller shows "Offline"
       $('empty').textContent = e.message;
@@ -167,7 +201,8 @@
     }
     if (before !== edits || saving.size) return;
     data = res.data;
-    data.at = Date.now();
+    // null on a list that was already sent, or on a second tablet showing another engine
+    prep = res.data.timer ? { seconds: res.data.timer.seconds, warn: res.data.timer.warn, at: Date.now() } : null;
     render();
   }
 

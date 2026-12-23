@@ -1,0 +1,586 @@
+/* ==========================================================================
+   E-Moriawase — TV screens in the rack area (docs/tv-screens.md)
+   /tv/rack   43" 1920x1080, the parts still to pick in racks 27/28/29
+   /tv/center 32" 1366x768,  summary per rack + queue + today's shipments
+
+   On purpose NOT built on assets/css/app.css: these screens are read from metres away,
+   so they are black, flat and square — no rounded corners, no shadow, no gradient.
+   Both pages are laid out at a fixed size and scaled to the TV by tv.js (.tv-stage).
+   ========================================================================== */
+
+:root {
+  --tv-bg:        #000000;
+  --tv-ink:       #FFFFFF;
+  --tv-ink-2:     #DDDDDD;   /* date, captions */
+  --tv-dim:       #BBBBBB;   /* serial, times in a list */
+  --tv-line:      #A0A0A0;   /* frame of header, rack box, panel */
+  --tv-line-in:   #707070;   /* row/column separators inside a table */
+  --tv-line-list: #3A3A3A;   /* row separators in the 32" lists */
+  --tv-rack:      #1F4E8C;   /* rack title bar */
+  --tv-colhead:   #1B2A3D;   /* column heading row, total footer */
+  --tv-qty:       #FFD54A;   /* qty / pcs numbers */
+  --tv-empty-bg:  #0A0A0A;   /* "nothing requested" panel (32") */
+  --tv-loc-bg:    #10261A;   /* location cell */
+  --tv-loc:       #7FD4A0;
+  --tv-ok-bg:     #1E8A44;  --tv-ok-ink:   #FFFFFF;   /* on time / rack finished */
+  --tv-ok-line:   #3DDC84;   /* bright green: frame of a finished rack, and "0 pcs" left to pick */
+  --tv-ok-card:   #0F2A18;   /* fill of a finished rack card */
+  --tv-warn-card: #2A2108;   /* fill of a rack being picked */
+  --tv-colsub:    #C8D3E0;   /* the small "Jam diterima" under a column heading */
+  --tv-warn-bg:   #FFC21A;  --tv-warn-ink: #1A1A1A;   /* running out of time / in progress */
+  --tv-late-bg:   #D92B2B;  --tv-late-ink: #FFFFFF;   /* late */
+  --tv-idle-bg:   #2A2A2A;  --tv-idle-ink: #DDDDDD;   /* not started */
+}
+
+* { box-sizing: border-box; }
+
+/* The browser default margin on a heading or paragraph would squash its grid row:
+   an <h2> at 48px carries ~40px above and below, which is the whole height of a rack title bar. */
+h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--tv-bg);
+  color: var(--tv-ink);
+  font-family: 'Noto Sans', Arial, sans-serif;   /* Noto also carries Japanese, if it is ever needed */
+  font-variant-numeric: tabular-nums;            /* digits keep their width, so the clock does not jitter */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The page is drawn in design pixels and scaled to the window by tv.js, which also sets the
+   stage's width and height: it takes the shape of the window, so a tall, square or very wide
+   window gets a layout of that shape instead of a 16:9 one with black bars. Every track below is
+   therefore a share or a percentage of the stage, never a fixed number of pixels. */
+.tv-stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden; }
+
+/* Nothing on a TV is clickable */
+.tv-stage, .tv-stage * { cursor: default; user-select: none; }
+
+/* The app's error toasts (common.js) are made for tablets — the TVs show their own chip instead */
+.toast-stack { display: none !important; }
+
+/* ---------- badges in the corner ---------- */
+
+.tv-flag {
+  position: absolute;
+  z-index: 5;
+  padding: 2px 12px;
+  line-height: 1.2;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+.tv-demo    { top: 0; left: 0;  background: var(--tv-warn-bg); color: var(--tv-warn-ink); }
+.tv-offline { bottom: 0; right: 0; background: var(--tv-late-bg); color: var(--tv-late-ink); }
+.tv-flag[hidden] { display: none; }
+
+/* ==========================================================================
+   43" — rack screen
+   ========================================================================== */
+
+.tv-rack-page {
+  display: grid;
+  grid-template-rows: minmax(104px, 18.4%) minmax(0, 1fr);   /* 190 of 1032 at the design size */
+  gap: 20px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+}
+/* Tall window: the title will not share a line with the engine and the timer any more, so it
+   takes the top of the header on its own and the other two sit under it. */
+[data-shape="tall"] .tv-rack-page { grid-template-rows: minmax(150px, 24%) minmax(0, 1fr); }
+
+/* ---------- header: engine · title + clock · preparing time ---------- */
+
+.tvh {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 2.2fr) minmax(0, 1fr);
+  border: 3px solid var(--tv-line);
+  min-height: 0;
+}
+.tvh > * + * { border-left: 3px solid var(--tv-line); }
+
+[data-shape="tall"] .tvh {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+[data-shape="tall"] .tvh-mid   { grid-column: 1 / -1; grid-row: 1; border-left: 0; border-bottom: 3px solid var(--tv-line); }
+[data-shape="tall"] .tvh-cell:first-child { grid-row: 2; }
+[data-shape="tall"] .tvh-timer { grid-row: 2; }
+
+.tvh-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 28px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* font-size is set by Tv.fitText: the model shrinks when its name is long */
+.tvh-model  { font-size: 64px; font-weight: 700; line-height: 1.05; white-space: nowrap; overflow: hidden; width: 100%; }
+.tvh-serial { font-size: 36px; font-weight: 500; color: var(--tv-dim); white-space: nowrap; overflow: hidden; width: 100%; margin-top: 6px; }
+
+.tvh-mid { align-items: center; text-align: center; }
+.tvh-title { font-size: 68px; font-weight: 700; line-height: 1.05; letter-spacing: .01em;
+              white-space: nowrap; overflow: hidden; max-width: 100%; }   /* size set by Tv.fitText */
+.tvh-when  { font-size: 34px; margin-top: 10px; white-space: nowrap; overflow: hidden; max-width: 100%; }
+.tvh-date  { font-weight: 500; color: var(--tv-ink-2); }
+.tvh-clock { font-weight: 700; color: var(--tv-ink); }
+
+/* The timer cell is the only coloured block in the header */
+.tvh-timer { align-items: center; justify-content: center; text-align: center; }
+.tvh-timer-label { font-size: 30px; font-weight: 500; }
+.tvh-timer-value { font-size: 104px; font-weight: 700; line-height: 1; margin-top: 2px; }
+
+.tvh-timer[data-status="normal"]  { background: var(--tv-ok-bg);   color: var(--tv-ok-ink); }
+.tvh-timer[data-status="warning"] { background: var(--tv-warn-bg); color: var(--tv-warn-ink); }
+.tvh-timer[data-status="late"]    { background: var(--tv-late-bg); color: var(--tv-late-ink); }
+.tvh-timer[data-status="none"]    { background: var(--tv-idle-bg); color: var(--tv-idle-ink); }
+
+/* ---------- the three rack boxes ---------- */
+
+.tv-racks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  min-height: 0;
+}
+/* A rack column under ~420 design px cannot hold Lokasi + Part Number + Part Name + Qty, so in a
+   tall window the three racks go one above the other instead of being squeezed side by side. */
+[data-shape="tall"] .tv-racks {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+
+.rack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(44px, 10.5%) minmax(34px, 6.8%) minmax(0, 1fr);
+  border: 3px solid var(--tv-line);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  container-type: size;   /* cqw / cqh below = this rack box's own width and height */
+}
+/* Stacked, each rack is a third as tall, so its title bar must not eat a third of it */
+[data-shape="tall"] .rack { grid-template-rows: minmax(44px, 18%) minmax(34px, 12%) minmax(0, 1fr); }
+/* ...and its title gets a bigger share of that shorter box, or RAK 27 reads as a caption */
+[data-shape="tall"] .rack-title { font-size: clamp(20px, min(7.9cqw, 13cqh), 48px); }
+
+.rack-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tv-rack);
+  font-size: 48px;
+  font-size: clamp(20px, min(7.9cqw, 5.8cqh), 48px);
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Columns of the parts table: Lokasi | Part Number | Part Name | Qty */
+.rack-cols, .rack-row {
+  display: grid;
+  grid-template-columns: minmax(60px, 19%) minmax(110px, 35%) minmax(0, 1fr) minmax(52px, 16%);   /* 116 / 212 / 96 of 604 at the design size */
+  align-items: center;
+}
+
+.rack-cols {
+  background: var(--tv-colhead);
+  border-bottom: 2px solid var(--tv-line-in);
+  font-size: 24px;
+  font-size: clamp(11px, 3.9cqw, 24px);
+  font-weight: 700;
+}
+.rack-cols > span { padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rack-cols > span:first-child,
+.rack-cols > span:last-child { text-align: center; }
+
+.rack-body { overflow: hidden; position: relative; min-height: 0; }
+
+/* One row is a fifth of the space left over: 1080 - 48 padding - 190 header - 20 gap - 132 titles - 6 border */
+.rack-rows { --row-h: 136px; }
+.rack-row  { height: var(--row-h); }
+.rack-row + .rack-row { border-top: 2px solid var(--tv-line-in); }
+
+.rc-loc {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tv-loc-bg);
+  color: var(--tv-loc);
+  font-size: 34px;
+  font-size: clamp(14px, 5.6cqw, 34px);
+  font-weight: 700;
+}
+.rc-no {
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 25px;
+  font-size: clamp(11px, 4.1cqw, 25px);
+  font-weight: 500;
+  white-space: nowrap;        /* a part number never wraps */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rc-no.is-long { font-size: 21px; font-size: clamp(10px, 3.4cqw, 21px); }   /* 105172-55810-CT and the four others like it */
+.rc-name {
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 24px;
+  font-size: clamp(11px, 3.9cqw, 24px);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;      /* up to 4 lines fit in a row, then cut off */
+  overflow-wrap: anywhere;    /* TF105WL-PRFMTH2 breaks instead of overflowing the column */
+  overflow: hidden;
+}
+.rc-qty {
+  text-align: center;
+  font-size: 56px;
+  font-size: clamp(20px, 9.2cqw, 56px);
+  font-weight: 700;
+  color: var(--tv-qty);
+}
+
+/* More than five parts: the list scrolls by itself, seamlessly (the rows are rendered twice) */
+@keyframes tv-roll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+.rack-rows.is-rolling { animation: tv-roll var(--roll) linear infinite; }
+
+/* Nothing to pick in this rack for this engine */
+.rack-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 30px;
+  color: var(--tv-line-in);
+}
+
+/* No engine is being prepared at all */
+.rack-idle small { display: block; font-size: 30px; font-weight: 500; }
+
+.rack-idle {
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 18px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--tv-line);
+  font-size: 56px;
+  font-weight: 700;
+  color: var(--tv-line-in);
+  letter-spacing: .04em;
+}
+
+/* ==========================================================================
+   32" — monitor in the middle of the area (docs/tv-screens.md §3)
+   1366×768; tv.js scales it up when the TV turns out to be Full HD.
+   ========================================================================== */
+
+.tv-center-page {
+  display: grid;
+  grid-template-rows: minmax(58px, 12%) minmax(0, 1fr);   /* 88 of 732 at the design size */
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  padding: 18px;
+}
+/* A tall window stacks three blocks instead of two, so the header gives some height back */
+[data-shape="tall"] .tv-center-page { grid-template-rows: minmax(52px, 7.5%) minmax(0, 1fr); }
+
+/* ---------- header ---------- */
+
+.tvc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 26px;
+  border: 3px solid var(--tv-line);
+  min-width: 0;
+  overflow: hidden;
+}
+.tvc-title { white-space: nowrap; overflow: hidden; min-width: 0; }   /* font-size set by Tv.fitText */
+.tvc-when  { white-space: nowrap; }
+.tvc-title { font-size: 46px; font-weight: 700; }
+.tvc-when  { font-size: 28px; }
+
+/* ---------- body: engine, racks and today's shipments on the left, the queue down the right ----------
+   1366x768 with 18px padding: 1330 wide, 732 tall. Header 88 + gap 14 leaves 630 for the body.
+   Left 976 (1330 - 340 - 14): engine 76 + 14 + racks 234 + 14 + Sudah Dikirim 292 = 630.
+   Right 340: one panel the full 630. Every height below follows from those three lines. */
+
+.tvc-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(232px, 26%);
+  gap: 14px;
+  min-height: 0;
+}
+/* Tall or square window: the queue cannot have a column of its own without starving the racks,
+   so it goes under the left side and the whole page reads top to bottom. */
+[data-shape="tall"] .tvc-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.tvc-left {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(118px, 46%);   /* 292 of 630 at the design size */
+  gap: 14px;
+  min-height: 0;
+  min-width: 0;
+}
+[data-shape="tall"] .tvc-left { grid-template-rows: minmax(0, 1fr) minmax(118px, 38%); }
+.tvc-work, .tvc-idle { grid-row: 1; }
+
+.tvc-work {
+  display: grid;
+  grid-template-rows: minmax(44px, 23%) minmax(0, 1fr);    /* 76 of 324 at the design size */
+  gap: 14px;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* One engine is prepared at a time, so model and serial sit in one bar over the three racks */
+.tvc-engine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: #111111;
+  border: 3px solid var(--tv-line);
+  padding: 0 20px;
+  min-width: 0;
+}
+/* font-size is set by Tv.fitText */
+.tvc-engine-model  { font-size: 52px; font-weight: 700; white-space: nowrap; overflow: hidden; min-width: 0; }
+.tvc-engine-serial { font-size: 34px; font-weight: 500; color: var(--tv-ink-2); white-space: nowrap; overflow: hidden; min-width: 0; }
+
+/* Nothing requested at all (docs/tv-screens-32-revisi.md section 4.2) */
+.tvc-idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: var(--tv-empty-bg);
+  border: 3px solid var(--tv-line);
+  min-height: 0;
+}
+.tvc-idle b    { font-size: 60px; font-weight: 700; letter-spacing: .02em; }
+.tvc-idle span { font-size: 28px; font-weight: 500; color: var(--tv-dim); }
+
+.tvc-racks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  min-height: 0;
+}
+
+/* ---------- one rack: how much of it is still to pick ---------- */
+
+.crack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(30px, 19%) minmax(0, 1fr) minmax(32px, 20%);   /* 44 / 46 of 228 */
+  border: 3px solid var(--tv-line);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  container-type: size;   /* the small labels size themselves from this card's own height (cqh) */
+}
+.crack-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tv-rack);
+  font-size: 32px;
+  font-size: clamp(17px, 14cqh, 32px);   /* cqh = this card's own height, so RAK 27 never overflows its bar */
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* The number is what is LEFT to pick (revisi 23 Des 2026), counting down with every tick on the
+   tablet; the total it started from stays under it in small type. A rack is read from across the
+   area, so the one thing that has to carry is "how much is still in there". */
+.crack-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.crack-left-label { font-size: 18px; font-size: clamp(10px, 7.7cqh, 18px); color: var(--tv-ink-2); white-space: nowrap; overflow: hidden; }
+.crack-pcs {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 72px;    /* shrunk by Tv.fitText when a rack holds a lot */
+  font-weight: 700;
+  color: var(--tv-qty);
+  line-height: 1.05;
+}
+.crack-pcs small { font-size: .39em; font-weight: 700; margin-left: 6px; }   /* em: shrinks with the number */
+/* Nothing left in this rack: the number turns green and stops being a to-do */
+.crack-pcs.is-done { color: var(--tv-ok-line); }
+/* A rack this engine needs nothing from: a quiet dash, not a big yellow one */
+.crack-pcs-none { font-size: 48px; color: var(--tv-line-in); }
+.crack-from { font-size: 20px; font-size: clamp(11px, 8.5cqh, 20px); color: var(--tv-ink-2); white-space: nowrap; }
+
+.crack-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(62px, 34%);
+  align-items: stretch;
+  border-top: 2px solid var(--tv-line-in);
+}
+.crack-taken {
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  font-size: 20px;
+  /* height AND width: a tall card would otherwise set a font too wide for "Diambil 5/5 part" */
+  font-size: clamp(10px, min(8.5cqh, 7.2cqw), 20px);
+  color: var(--tv-ink-2);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.crack-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-size: clamp(11px, min(9.4cqh, 8cqw), 22px);
+  font-weight: 700;
+}
+.crack-state[data-state="ok"]     { background: var(--tv-ok-bg);   color: var(--tv-ok-ink); }
+.crack-state[data-state="proses"] { background: var(--tv-warn-bg); color: var(--tv-warn-ink); }
+.crack-state[data-state="belum"]  { background: var(--tv-idle-bg); color: var(--tv-idle-ink); }
+.crack-state[data-state="kosong"] { background: var(--tv-idle-bg); color: var(--tv-line-in); }
+
+/* The whole card carries the state (revisi 23 Des 2026): frame, fill and title bar together, so
+   "which rack is done" is answered by colour alone from the far side of the area.
+   BELUM stays black and blue on purpose — every engine starts with all three racks there, so it
+   is the resting state, not an alarm. */
+.crack-ok {
+  border: 4px solid var(--tv-ok-line);
+  background: var(--tv-ok-card);
+}
+.crack-ok .crack-title { background: var(--tv-ok-bg); color: var(--tv-ok-ink); }
+
+.crack-proses {
+  border: 4px solid var(--tv-warn-bg);
+  background: var(--tv-warn-card);
+}
+.crack-proses .crack-title { background: var(--tv-warn-bg); color: var(--tv-warn-ink); }
+
+/* ---------- the two list panels ---------- */
+
+.tvc-right { display: grid; min-height: 0; min-width: 0; }
+
+.tvl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 3px solid var(--tv-line);
+  min-height: 0;
+  min-width: 0;
+  container-type: inline-size;   /* the heading sizes itself from this panel's own width (cqw) */
+}
+/* How many rows fit is no longer fixed: tv-center.js measures the body and rolls the list when
+   they do not all fit, so these two panels work at any height the window gives them. */
+.tvl-queue { grid-template-rows: minmax(38px, 8%) minmax(26px, 5.2%) minmax(0, 1fr); }
+.tvl-sent  { grid-template-rows: minmax(34px, 15%) minmax(34px, 15%) minmax(0, 1fr); }
+
+.tvl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+.tvl-queue .tvl-head { background: var(--tv-warn-bg); color: var(--tv-warn-ink); }
+.tvl-queue[data-state="empty"] .tvl-head { background: var(--tv-idle-bg); color: var(--tv-ink); }
+.tvl-sent  .tvl-head { background: var(--tv-ok-bg);   color: var(--tv-ok-ink); }
+/* "Antrian Outstanding" has to stay on one line in a column that is 340 design px on a 32" TV
+   and barely 240 in a tiled window, so both halves of the heading follow the panel's width. */
+.tvl-head b, .tvl-head span { white-space: nowrap; overflow: hidden; }
+.tvl-queue .tvl-head b { font-size: 22px; font-size: clamp(12px, 6.4cqw, 22px); }
+.tvl-sent  .tvl-head b { font-size: 24px; font-size: clamp(14px, 2.5cqw, 24px); }
+.tvl-head span { font-size: 20px; font-weight: 700; }
+.tvl-queue .tvl-head span { font-size: clamp(11px, 5.9cqw, 20px); }
+.tvl-sent  .tvl-head span { font-size: clamp(12px, 2.1cqw, 20px); font-weight: 400; }
+
+.tvl-cols, .tvl-row { display: grid; align-items: center; }
+.tvl-queue .tvl-cols, .tvl-queue .tvl-row { grid-template-columns: minmax(30px, 11%) minmax(0, 1fr) minmax(74px, 30%) minmax(52px, 20%); }
+.tvl-sent  .tvl-cols, .tvl-sent  .tvl-row { grid-template-columns: 64px minmax(0, 1.2fr) minmax(0, 1fr) 1fr 1fr 1fr; }
+
+.tvl-cols {
+  background: var(--tv-colhead);
+  font-size: 16px;
+  font-weight: 700;
+}
+.tvl-sent .tvl-cols { font-size: 17px; border-bottom: 2px solid var(--tv-line); }
+.tvl-cols > span, .tvl-row > span { min-width: 0; padding: 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "Moriawase" and "Packing" both mean a time somebody took the engine in — the small line says which */
+.tvl-cols > span > small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--tv-colsub);
+}
+
+.tvl-body { overflow: hidden; position: relative; min-height: 0; }
+.tvl-queue .tvl-rows { --row-h: 54px; }
+.tvl-sent  .tvl-rows { --row-h: 40px; }
+/* The row text follows the panel's width too: a 20px "08:40" does not fit a Jam column that is
+   55 design px wide in a tiled window, and a clipped time is worse than a smaller one. */
+.tvl-row  { height: var(--row-h); font-size: 20px; }
+.tvl-queue .tvl-row { font-size: clamp(12px, 5.9cqw, 20px); }
+.tvl-sent  .tvl-row { font-size: clamp(12px, 2.1cqw, 20px); }
+.tvl-row + .tvl-row { border-top: 1px solid var(--tv-line-list); }
+
+/* font-size of the model and serial cells is set by Tv.fitText: a wide W must not be cut off */
+.tvl-no     { font-weight: 700; color: var(--tv-qty); text-align: center; }
+.tvl-model  { font-weight: 700; }
+.tvl-serial { color: var(--tv-ink-2); }
+.tvl-time   { color: var(--tv-dim); }
+
+/* Sudah Dikirim: the row reads left to right as the engine travelled, so the hand-over out of the
+   rack area is the green one and the two receive times after it stay plain white. */
+.tvl-sent .tvl-no     { color: var(--tv-dim); }
+.tvl-sent .tvl-model,
+.tvl-sent .tvl-serial { padding-left: 16px; }
+.tvl-sent-at   { font-weight: 700; color: var(--tv-loc); text-align: center; }   /* #7FD4A0 */
+/* A heading has to sit exactly over its column, so the heading row copies what the cells under it
+   do: No centred, Model and SN with the same 16px indent, the three times centred. Without this
+   the panel reads as two lists that happen to be stacked. */
+.tvl-cols > span:first-child { text-align: center; }
+.tvl-sent .tvl-cols > span:nth-child(2),
+.tvl-sent .tvl-cols > span:nth-child(3) { padding-left: 16px; }
+.tvl-sent .tvl-cols > span:nth-child(n+4) { text-align: center; }
+.tvl-got       { text-align: center; }
+.tvl-got.is-waiting { color: var(--tv-line-in); }   /* not taken in yet: a dash, not a blank */
+
+/* Longer than the panel: roll through all of them, same as the 43" rack lists */
+.tvl-roll.is-rolling { animation: tv-roll var(--roll) linear infinite; }
+
+.tvl-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 22px;
+  color: var(--tv-line-in);
+}

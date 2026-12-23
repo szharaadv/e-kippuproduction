@@ -56,6 +56,18 @@ function page_start(string $title, array $flow, string $line = 'neutral', ?strin
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> · E-Moriawase</title>
+<script>
+/* Theme before the first paint, so the page never flashes white on a dark tablet.
+   emw.theme = auto (default, follows the tablet) | light | dark; the header button sets it. */
+(function () {
+  try {
+    var p = localStorage.getItem('emw.theme') || 'auto';
+    var dark = p === 'dark' || (p === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.themePref = p;
+  } catch (e) { document.documentElement.dataset.theme = 'light'; }
+})();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='3' width='10' height='10' rx='3' fill='%23C8102E'/%3E%3C/svg%3E">
 <meta name="theme-color" content="<?= LINE_COLORS[$line] ?>">
 <!-- Installable as a full-screen app on the tablet home screen (one app per station) -->
@@ -69,7 +81,6 @@ function page_start(string $title, array $flow, string $line = 'neutral', ?strin
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('assets/css/app.css')) ?>">
-<link rel="stylesheet" href="<?= e(asset('assets/css/dark.css')) ?>">
 </head>
 <body class="line-<?= e($line) ?><?= $route === '' ? ' page-home' : '' ?>"
       data-route="<?= e($route) ?>"
@@ -98,6 +109,13 @@ function page_start(string $title, array $flow, string $line = 'neutral', ?strin
         </button>
       </form>
       <?php endif ?>
+      <!-- Light / dark. The icon shows the theme that is on now; tapping switches to the other
+           one and remembers it on this tablet (common.js). -->
+      <button type="button" class="theme-btn" id="theme-btn" aria-pressed="false" title="Dark mode">
+        <span class="sr-only">Dark mode</span>
+        <svg class="ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.4"/><path d="M12 2.2v2.2M12 19.6v2.2M2.2 12h2.2M19.6 12h2.2M5.1 5.1l1.6 1.6M17.3 17.3l1.6 1.6M18.9 5.1l-1.6 1.6M6.7 17.3l-1.6 1.6"/></svg>
+        <svg class="ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.6A8.6 8.6 0 1 1 9.4 4a7 7 0 0 0 10.6 10.6z"/></svg>
+      </button>
       <button type="button" class="install-btn" id="install-btn" hidden>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
         Install app

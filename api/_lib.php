@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Not reachable over HTTP (see api/.htaccess).
  */
 
-require __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/db.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -524,6 +524,88 @@ function setting_on(PDO $pdo, string $name): bool
     return (settings_all($pdo)[$name]['value'] ?? '0') === '1';
 }
 
+/** Store one app_settings value, creating the row the first time. */
+function setting_put(PDO $pdo, string $name, string $value): void
+{
+    $pdo->prepare('INSERT INTO app_settings (name, value, updated_at) VALUES (?, ?, NOW())
+                   ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = NOW()')
+        ->execute([$name, $value]);
+}
+
+/**
+ * One value from app_settings that is not an on/off switch (TV countdown: prep_target_min, prep_warn_min).
+ * Returns $default while the row — or the whole table — is missing, so the app keeps working.
+ */
+function setting_value(PDO $pdo, string $name, string $default): string
+{
+    try {
+        $st = $pdo->prepare('SELECT value FROM app_settings WHERE name = ?');
+        $st->execute([$name]);
+        $v = $st->fetchColumn();
+    } catch (PDOException $e) {
+        return $default;   // table missing: migration 2026-12-07-settings.sql has not run
+    }
+    return $v === false || $v === '' ? $default : (string)$v;
+}
+
+// ---------- the engine Picking Yard is preparing, and its Preparing Time ----------
+// Opening a picking list at /leaktest/py (the "Send to …" button on the queue card) is the moment
+// work on that engine starts: the TV screens switch to it and the countdown starts from zero, on
+// the TV and on the tablet at once (docs/tv-screens.md §5.1b). One engine stands in front of racks
+// 27-29 at a time, so the pair of settings below is enough — no column was added to requests.
+
+/**
+ * Remember which engine is being prepared, and since when. Written only when the engine really
+ * changes: the tablet reloads the same picking list while the picker works, and rewriting the row
+ * every time would keep pushing the countdown back to the full target.
+ */
+function tv_engine_set(PDO $pdo, int $id): void
+{
+    if ((int)setting_value($pdo, 'tv_engine_id', '0') === $id) {
+        return;
+    }
+    setting_put($pdo, 'tv_engine_id', (string)$id);
+    setting_put($pdo, 'tv_engine_at', date('Y-m-d H:i:s'));
+}
+
+/** When this engine's picking list was opened, or null when it is not the one being prepared. */
+function tv_engine_since(PDO $pdo, int $id): ?string
+{
+    if ($id <= 0 || (int)setting_value($pdo, 'tv_engine_id', '0') !== $id) {
+        return null;
+    }
+    $at = setting_value($pdo, 'tv_engine_at', '');
+    return $at !== '' ? $at : null;
+}
+
+/**
+ * Preparing Time: the same countdown on the 43" TV and on the picker's tablet, so both show one
+ * number. prep_target_min / prep_warn_min live in app_settings
+ * (docs/migrations/2026-12-22-tv-screens.sql), so the thresholds change without a release.
+ * The screens count the seconds down themselves between polls; `warn` is where they recolour.
+ */
+function prep_timer(PDO $pdo, string $startedAt): array
+{
+    $target = max(1, (int)setting_value($pdo, 'prep_target_min', '5'));
+    $warn   = max(0, (int)setting_value($pdo, 'prep_warn_min', '2'));
+    $left   = $target * 60 - (time() - strtotime($startedAt));
+
+    return [
+        'seconds'   => $left,
+        'remaining' => prep_mmss($left),
+        'status'    => $left <= 0 ? 'late' : ($left <= $warn * 60 ? 'warning' : 'normal'),
+        'target'    => $target,
+        'warn'      => $warn * 60,
+    ];
+}
+
+/** 300 -> "5:00", -32 -> "-0:32" (minutes may go past 59). */
+function prep_mmss(int $s): string
+{
+    $sign = $s < 0 ? '-' : '';
+    $s = abs($s);
+    return $sign . intdiv($s, 60) . ':' . str_pad((string)($s % 60), 2, '0', STR_PAD_LEFT);
+}
 // ---------- admin PIN (set once from /bom, api/admin_pin.php) ----------
 
 const ADMIN_PIN_NOT_SET = 'Admin PIN is not set yet — open Master BOM (/bom) to set it.';
@@ -757,63 +839,6 @@ function pick_parts(PDO $pdo, array $r): array
     $key = fn($p) => $p['place'] ? [0, ...array_values($p['place'])] : [1, 0, 0, 0, ''];
     usort($parts, fn($a, $b) => $key($a) <=> $key($b));   // stable: ties stay in parts_code order
     return $parts;
-}
-
-/** Preparing Time: how long Picking Yard has for one Leak Test request, in seconds (5:00). Going over is shown, not blocked. */
-const PREP_LIMIT_SECONDS = 300;
-
-/**
- * Preparing Time is a queue: Picking Yard has one tablet and prepares one request at a time, so only one timer runs.
- * The oldest waiting Leak Test request runs; the next one starts when a request is sent. Requests that cannot be sent
- * yet (no BOM, or a BOM qty still empty) are skipped, otherwise they would hold up the queue forever.
- * Returns [waiting request id => place in the queue: 0 = running, 1 = next, …; null = BOM not complete].
- */
-function prep_queue(PDO $pdo): array
-{
-    $waiting = $pdo->query("SELECT id, item_code FROM requests WHERE station = 'leak' AND py_status = 'menunggu'
-                            ORDER BY requested_at, id")->fetchAll();
-    $bom = $pdo->prepare('SELECT COUNT(*) > 0 AND SUM(qty IS NULL) = 0 FROM bom_parts WHERE item_code = ?');
-    $ready = [];
-    $queue = [];
-    $place = 0;
-    foreach ($waiting as $w) {
-        $m = $w['item_code'];
-        if (!isset($ready[$m])) {
-            $bom->execute([$m]);
-            $ready[$m] = (bool)$bom->fetchColumn();
-        }
-        $queue[(int)$w['id']] = $ready[$m] ? $place++ : null;
-    }
-    return $queue;
-}
-
-/**
- * Preparing Time of a Leak Test request: {limit, state, elapsed, queue}, null for the other stations.
- * state: running | queued (queue = requests before it) | blocked (BOM not complete) | done (sent; elapsed = time used).
- * It starts when the request appears at Picking Yard (requested_at) or, if another one was still being prepared,
- * when that one was sent. Seconds are counted here, not by the tablet.
- */
-function prep_timer(PDO $pdo, array $r): ?array
-{
-    if (!needs_picking($r)) {
-        return null;
-    }
-    $t = ['limit' => PREP_LIMIT_SECONDS, 'state' => 'done', 'elapsed' => 0, 'queue' => 0];
-    $sent = $r['py_status'] !== 'menunggu';
-    if (!$sent) {
-        $place = prep_queue($pdo)[(int)$r['id']] ?? null;
-        if ($place !== 0) {
-            return ['state' => $place === null ? 'blocked' : 'queued', 'queue' => (int)$place] + $t;
-        }
-        $t['state'] = 'running';
-    }
-    $end = $sent ? $r['py_sent_at'] : date('Y-m-d H:i:s');
-    $st = $pdo->prepare("SELECT MAX(py_sent_at) FROM requests
-                         WHERE station = 'leak' AND py_status = 'dikirim' AND id <> ? AND py_sent_at BETWEEN ? AND ?");
-    $st->execute([$r['id'], $r['requested_at'], $end]);
-    $start = $st->fetchColumn() ?: $r['requested_at'];
-    $t['elapsed'] = max(0, strtotime((string)$end) - strtotime($start));
-    return $t;
 }
 
 function no_bom_message(array $r): string

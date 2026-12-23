@@ -119,5 +119,17 @@
   // rows a rack box shows follow the new size instead of waiting for the next poll.
   window.addEventListener('tv:fit', () => { if (last) render(last); });
 
+  /**
+   * Noto Sans arrives after the first paint, and the shrink-to-fit passes above measure text: a
+   * cell that fitted in the fallback font can come up one character short once the real one lands.
+   * So when the fonts are in, forget what was drawn and lay the same data out again.
+   */
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      Object.keys(drawn).forEach((k) => delete drawn[k]);
+      if (last) render(last);
+    });
+  }
+
   pollTv('rack', POLL_MS, render);
 })();

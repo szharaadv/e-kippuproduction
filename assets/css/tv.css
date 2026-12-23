@@ -332,7 +332,8 @@ html, body {
    so it goes under the left side and the whole page reads top to bottom. */
 [data-shape="tall"] .tvc-body {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+  /* The racks and the two shipment cards share the top: stacked, they need most of the height */
+  grid-template-rows: minmax(0, 1.8fr) minmax(0, 1fr);
 }
 
 .tvc-left {
@@ -342,8 +343,24 @@ html, body {
   min-height: 0;
   min-width: 0;
 }
-[data-shape="tall"] .tvc-left { grid-template-rows: minmax(0, 1fr) minmax(118px, 38%); }
+[data-shape="tall"] .tvc-left { grid-template-rows: minmax(0, 1fr) minmax(160px, 56%); }
 .tvc-work, .tvc-idle { grid-row: 1; }
+
+/* Under the racks, one row of two equal cards (23 Des 2026): left what has gone out and is not
+   with everybody yet, right what every station has taken in. Equal halves, as asked. */
+.tvc-sent {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  min-height: 0;
+  min-width: 0;
+}
+/* Tall or narrow window: six columns cannot live in half of a narrow page, so they stack instead */
+[data-shape="tall"] .tvc-sent {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+}
 
 .tvc-work {
   display: grid;
@@ -512,33 +529,44 @@ html, body {
 }
 .tvl-queue .tvl-head { background: var(--tv-warn-bg); color: var(--tv-warn-ink); }
 .tvl-queue[data-state="empty"] .tvl-head { background: var(--tv-idle-bg); color: var(--tv-ink); }
-.tvl-sent  .tvl-head { background: var(--tv-ok-bg);   color: var(--tv-ok-ink); }
+/* Blue is "belum" on this screen (the BELUM rack title), green is "done" - the two shipment
+   cards borrow the same two colours, so the header alone says which pile it is. */
+.tvl-sent  .tvl-head { background: var(--tv-rack);   color: var(--tv-ink); }
+.tvl-done  .tvl-head { background: var(--tv-ok-bg);  color: var(--tv-ok-ink); }
 /* "Antrian Outstanding" has to stay on one line in a column that is 340 design px on a 32" TV
    and barely 240 in a tiled window, so both halves of the heading follow the panel's width. */
 .tvl-head b, .tvl-head span { white-space: nowrap; overflow: hidden; }
 .tvl-queue .tvl-head b { font-size: 22px; font-size: clamp(12px, 6.4cqw, 22px); }
-.tvl-sent  .tvl-head b { font-size: 24px; font-size: clamp(14px, 2.5cqw, 24px); }
+.tvl-sent  .tvl-head b { font-size: 24px; font-size: clamp(13px, 5cqw, 24px); }
 .tvl-head span { font-size: 20px; font-weight: 700; }
 .tvl-queue .tvl-head span { font-size: clamp(11px, 5.9cqw, 20px); }
-.tvl-sent  .tvl-head span { font-size: clamp(12px, 2.1cqw, 20px); font-weight: 400; }
+.tvl-sent  .tvl-head span { font-size: clamp(10px, 3.6cqw, 20px); font-weight: 400; }
 
 .tvl-cols, .tvl-row { display: grid; align-items: center; }
 .tvl-queue .tvl-cols, .tvl-queue .tvl-row { grid-template-columns: minmax(30px, 11%) minmax(0, 1fr) minmax(74px, 30%) minmax(52px, 20%); }
-.tvl-sent  .tvl-cols, .tvl-sent  .tvl-row { grid-template-columns: 64px minmax(0, 1.2fr) minmax(0, 1fr) 1fr 1fr 1fr; }
+/* No is only ever one or two digits: every pixel it gives back goes to the other columns.
+   Model carries the longest text on the row, so it gets the biggest share of what is left. */
+.tvl-sent  .tvl-cols, .tvl-sent  .tvl-row { grid-template-columns: 40px minmax(0, 1.45fr) minmax(0, 1.1fr) 1fr 1fr 1fr; }
+.tvl-sent  .tvl-cols > span, .tvl-sent  .tvl-row > span { padding: 0 3px; }
 
 .tvl-cols {
   background: var(--tv-colhead);
   font-size: 16px;
   font-weight: 700;
 }
-.tvl-sent .tvl-cols { font-size: 17px; border-bottom: 2px solid var(--tv-line); }
+.tvl-sent .tvl-cols { font-size: 17px; font-size: clamp(9px, 3.1cqw, 17px); border-bottom: 2px solid var(--tv-line); }
 .tvl-cols > span, .tvl-row > span { min-width: 0; padding: 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* "Moriawase" and "Packing" both mean a time somebody took the engine in — the small line says which */
+/* "Moriawase" and "Packing" both mean a time somebody took the engine in — the small line says
+   which. In a half-width card there is no room for it, so it only appears once the card is wide
+   enough to carry it without squeezing the heading above it. */
 .tvl-cols > span > small {
-  display: block;
+  display: none;
   font-size: 14px;
   font-weight: 400;
   color: var(--tv-colsub);
+}
+@container (min-width: 600px) {
+  .tvl-cols > span > small { display: block; font-size: clamp(10px, 2.3cqw, 14px); }
 }
 
 .tvl-body { overflow: hidden; position: relative; min-height: 0; }
@@ -548,7 +576,7 @@ html, body {
    55 design px wide in a tiled window, and a clipped time is worse than a smaller one. */
 .tvl-row  { height: var(--row-h); font-size: 20px; }
 .tvl-queue .tvl-row { font-size: clamp(12px, 5.9cqw, 20px); }
-.tvl-sent  .tvl-row { font-size: clamp(12px, 2.1cqw, 20px); }
+.tvl-sent  .tvl-row { font-size: clamp(11px, 4.2cqw, 20px); }
 .tvl-row + .tvl-row { border-top: 1px solid var(--tv-line-list); }
 
 /* font-size of the model and serial cells is set by Tv.fitText: a wide W must not be cut off */
@@ -561,14 +589,28 @@ html, body {
    rack area is the green one and the two receive times after it stay plain white. */
 .tvl-sent .tvl-no     { color: var(--tv-dim); }
 .tvl-sent .tvl-model,
-.tvl-sent .tvl-serial { padding-left: 16px; }
+.tvl-sent .tvl-serial { padding-left: 8px; }
 .tvl-sent-at   { font-weight: 700; color: var(--tv-loc); text-align: center; }   /* #7FD4A0 */
+/* Any hour on the row that belongs to another day carries that date UNDER it, in amber, so a row
+   that crossed midnight cannot be read as this morning's work. Under and not beside: these columns
+   are narrow, and a date on the same line would push the hour itself down to an unreadable size. */
+.tvl-sent-at > small,
+.tvl-got > small,
+.tvl-time > small {
+  display: block;
+  font-size: 0.62em;
+  font-weight: 400;
+  line-height: 1.05;
+  color: var(--tv-qty);
+}
+.tvl-row.is-old .tvl-sent-at,
+.tvl-row.is-old .tvl-time { color: var(--tv-qty); }
 /* A heading has to sit exactly over its column, so the heading row copies what the cells under it
    do: No centred, Model and SN with the same 16px indent, the three times centred. Without this
    the panel reads as two lists that happen to be stacked. */
 .tvl-cols > span:first-child { text-align: center; }
 .tvl-sent .tvl-cols > span:nth-child(2),
-.tvl-sent .tvl-cols > span:nth-child(3) { padding-left: 16px; }
+.tvl-sent .tvl-cols > span:nth-child(3) { padding-left: 8px; }
 .tvl-sent .tvl-cols > span:nth-child(n+4) { text-align: center; }
 .tvl-got       { text-align: center; }
 .tvl-got.is-waiting { color: var(--tv-line-in); }   /* not taken in yet: a dash, not a blank */

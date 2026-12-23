@@ -149,19 +149,44 @@ function tv_center_data(PDO $pdo, ?array $r, array $parts): array
         ];
     }
 
+    $open = tv_sent_open($pdo);
+    $done = tv_sent_done_today($pdo);
+
     return [
         'demo'      => false,
         // One engine stands in front of racks 27-29, so its model and serial go in one bar above them
         'engine'    => $r ? ['model' => $r['item_code'], 'serial' => $r['serial_no']] : null,
         'racks'     => $racks,
         'queue'     => tv_queue($pdo, $r ? (int)$r['id'] : 0),
-        'sentToday' => tv_sent_today($pdo),
-        'sentCount' => tv_sent_count($pdo),
+        'sentToday' => $open,
+        'sentCount' => count($open),
+        'doneToday' => $done,
+        'doneCount' => count($done),
     ];
 }
 
 /**
- * Engines already requested and still waiting for the rack area, longest wait first.
+ * Demo rows in two piles: [still on the way, finished]. The live screen asks the database the same
+ * question in two queries, which is what tv_sent_open() and tv_sent_done_today() below are for.
+ */
+function tv_split_sent(array $rows): array
+{
+    $open = $done = [];
+    foreach ($rows as $row) {
+        if ($row['moriawase'] !== '' && $row['packing'] !== '') {
+            $done[] = $row;
+        } else {
+            $open[] = $row;
+        }
+    }
+    return [$open, $done];
+}
+
+/**
+ * Engines already requested and still waiting for the rack area, longest wait first. There is no
+ * date filter and there never was: a request nobody has started does not stop waiting at midnight.
+ * Since 24 Des 2026 one from an earlier day says so - day carries its date, like the two shipment
+ * cards, so an hour on its own cannot be read as this morning's request.
  * The engine on the rack screen is left out — it is being prepared, not queued.
  */
 function tv_queue(PDO $pdo, int $currentId): array
@@ -175,37 +200,75 @@ function tv_queue(PDO $pdo, int $currentId): array
         'model'  => $q['item_code'],
         'serial' => $q['serial_no'],
         'time'   => hm($q['requested_at']),
+        'day'    => substr((string)$q['requested_at'], 0, 10) === date('Y-m-d')
+            ? ''
+            : date('d-M', strtotime((string)$q['requested_at'])),
     ], $st->fetchAll());
 }
 
 /**
- * Engines Picking Yard sent on today, newest first. Since the revisi of 23 Des 2026 the panel also
- * carries the two receive times, so the area can see where each engine got stuck after it left the
- * rack: a row with a time under Dikirim but none under Moriawase has not been taken in yet.
- * "-" means not received yet, not an error.
+ * One shipment as the two cards draw it: the hour it left the rack area and the two hours somebody
+ * took it in. An hour that is not there yet comes back empty and the screen shows a dash.
+ *
+ * Three date tags go with those three hours, and each is empty when there is nothing to say:
+ *  - sentDay      the day it was sent, when that was not today
+ *  - moriawaseDay \ the day somebody took it in, when that was NOT the day it was sent: an hour on
+ *  - packingDay   / its own would read as the same afternoon when it was really the next morning
+ * Only a day that differs is shown, so an ordinary same-day shipment stays four plain hours.
  */
-function tv_sent_today(PDO $pdo): array
+function tv_sent_row(array $s): array
+{
+    $sent    = (string)$s['py_sent_at'];
+    $sentDay = substr($sent, 0, 10);
+    // The day each receive happened, but only when it is not the day the engine was sent
+    $crossed = fn(?string $dt) => $dt && substr($dt, 0, 10) !== $sentDay
+        ? date('d-M', strtotime($dt))
+        : '';
+
+    return [
+        'model'        => $s['item_code'],
+        'serial'       => $s['serial_no'],
+        'sentAt'       => hm($sent),
+        'sentDay'      => $sentDay === date('Y-m-d') ? '' : date('d-M', strtotime($sent)),
+        'moriawase'    => hm($s['mp_received_at']),      // Moriawase Packing took it in
+        'moriawaseDay' => $crossed($s['mp_received_at']),
+        'packing'      => hm($s['dest_confirmed_at']),   // Packing took it in (dest of a leak request)
+        'packingDay'   => $crossed($s['dest_confirmed_at']),
+    ];
+}
+
+/**
+ * The "Sudah Dikirim" card: everything Picking Yard has sent that is NOT yet with both stations,
+ * whatever day it went out (24 Des 2026). An engine that nobody took in does not stop being
+ * outstanding at midnight, so these rows stay on the screen until the two hours are filled in -
+ * that is the whole point of the card. Oldest first: row 1 is the one that has waited longest.
+ */
+function tv_sent_open(PDO $pdo): array
 {
     $st = $pdo->prepare('SELECT item_code, serial_no, py_sent_at, mp_received_at, dest_confirmed_at
                          FROM requests
-                         WHERE station = ? AND py_status = ? AND DATE(py_sent_at) = CURDATE()
-                         ORDER BY py_sent_at DESC');
+                         WHERE station = ? AND py_status = ?
+                           AND (mp_received_at IS NULL OR dest_confirmed_at IS NULL)
+                         ORDER BY py_sent_at ASC');
     $st->execute(['leak', 'dikirim']);
-    return array_map(fn($s) => [
-        'model'     => $s['item_code'],
-        'serial'    => $s['serial_no'],
-        'sentAt'    => hm($s['py_sent_at']),
-        'moriawase' => hm($s['mp_received_at']),      // Moriawase Packing took it in
-        'packing'   => hm($s['dest_confirmed_at']),   // Packing took it in (dest of a leak request)
-    ], $st->fetchAll());
+    return array_map('tv_sent_row', $st->fetchAll());
 }
 
-function tv_sent_count(PDO $pdo): int
+/**
+ * The "Selesai" card: what went all the way through TODAY - counted by the hour Packing took it in,
+ * not by the hour it was sent, so an engine sent yesterday and finished this morning moves from one
+ * card to the other instead of disappearing from both. First one finished today is row 1.
+ */
+function tv_sent_done_today(PDO $pdo): array
 {
-    $st = $pdo->prepare('SELECT COUNT(*) FROM requests
-                         WHERE station = ? AND py_status = ? AND DATE(py_sent_at) = CURDATE()');
+    $st = $pdo->prepare('SELECT item_code, serial_no, py_sent_at, mp_received_at, dest_confirmed_at
+                         FROM requests
+                         WHERE station = ? AND py_status = ?
+                           AND mp_received_at IS NOT NULL AND dest_confirmed_at IS NOT NULL
+                           AND DATE(dest_confirmed_at) = CURDATE()
+                         ORDER BY dest_confirmed_at ASC');
     $st->execute(['leak', 'dikirim']);
-    return (int)$st->fetchColumn();
+    return array_map('tv_sent_row', $st->fetchAll());
 }
 
 // ---------- demo data (?demo=1) ----------
@@ -255,14 +318,23 @@ function tv_demo(string $view, bool $empty = false): array
         ];
     }
 
-    $sent = [
-        ['model' => 'TF75MLY',  'serial' => '3RN58R9', 'sentAt' => '08:36', 'moriawase' => '08:41', 'packing' => '08:52'],
-        ['model' => 'TF90M-IV', 'serial' => '2KD30X2', 'sentAt' => '08:04', 'moriawase' => '08:10', 'packing' => '08:23'],
-        ['model' => 'TF160R',   'serial' => '5TY91C3', 'sentAt' => '07:46', 'moriawase' => '07:52', 'packing' => ''],
-        ['model' => 'TF85MH',   'serial' => '3RN58Q7', 'sentAt' => '07:22', 'moriawase' => '07:28', 'packing' => '07:40'],
-        ['model' => 'TF70L-IV', 'serial' => '1PQ07A2', 'sentAt' => '07:05', 'moriawase' => '07:11', 'packing' => '07:19'],
+    // Oldest first, same as the live queries. Three are through every station and three are not,
+    // and the oldest of those three went out YESTERDAY - still outstanding, so it is still on the
+    // card, with its date next to the hour.
+    $yd = date('d-M', strtotime('-1 day'));
+    $td = date('d-M');
+    $row = fn(array $r) => $r + ['sentDay' => '', 'moriawaseDay' => '', 'packingDay' => ''];
+    [$open, $done] = tv_split_sent(array_map($row, [
+        // sent yesterday, nobody has taken it in yet
+        ['model' => 'TF95ML',   'serial' => '8WX22N4', 'sentAt' => '16:12', 'sentDay' => $yd, 'moriawase' => '', 'packing' => ''],
+        // sent yesterday evening, Moriawase took it in this morning: both days are worth showing
+        ['model' => 'TF105WL',  'serial' => '9ZY40P6', 'sentAt' => '17:40', 'sentDay' => $yd,
+         'moriawase' => '06:30', 'moriawaseDay' => $td, 'packing' => ''],
         ['model' => 'TF120MH',  'serial' => '4SD12G1', 'sentAt' => '06:48', 'moriawase' => '06:55', 'packing' => '07:02'],
-    ];
+        ['model' => 'TF70L-IV', 'serial' => '1PQ07A2', 'sentAt' => '07:05', 'moriawase' => '07:11', 'packing' => '07:19'],
+        ['model' => 'TF85MH',   'serial' => '3RN58Q7', 'sentAt' => '07:22', 'moriawase' => '07:28', 'packing' => '07:40'],
+        ['model' => 'TF160R',   'serial' => '5TY91C3', 'sentAt' => '07:46', 'moriawase' => '07:52', 'packing' => ''],
+    ]));
 
     // Nothing being prepared and nothing queued: the screen shows the empty panel, but today's
     // shipments stay on it (docs/tv-screens-32-revisi.md section 4.1).
@@ -272,8 +344,10 @@ function tv_demo(string $view, bool $empty = false): array
             'engine'    => null,
             'racks'     => array_map(fn($n) => ['no' => (string)$n, 'pcs' => 0, 'left' => 0, 'parts' => 0, 'picked' => 0, 'status' => 'kosong'], TV_RACKS),
             'queue'     => [],
-            'sentToday' => $sent,
-            'sentCount' => 8,
+            'sentToday' => $open,
+            'sentCount' => count($open),
+            'doneToday' => $done,
+            'doneCount' => count($done),
         ];
     }
 
@@ -286,8 +360,9 @@ function tv_demo(string $view, bool $empty = false): array
             ['no' => '29', 'pcs' => 6,  'left' => 6, 'parts' => 5, 'picked' => 0, 'status' => 'belum'],
         ],
         'queue' => [
-            ['model' => 'TF105ML',     'serial' => '2KD31F5', 'time' => '08:40'],
-            ['model' => 'TF85MR',      'serial' => '3RN58T1', 'time' => '08:52'],
+            // the first two have been waiting since yesterday — the queue has no date filter
+            ['model' => 'TF105ML',     'serial' => '2KD31F5', 'time' => '16:40', 'day' => $yd],
+            ['model' => 'TF85MR',      'serial' => '3RN58T1', 'time' => '17:52', 'day' => $yd],
             ['model' => 'TF70L-IV',    'serial' => '1PQ07B4', 'time' => '09:05'],
             ['model' => 'TF120MH',     'serial' => '4SD12H8', 'time' => '09:18'],
             ['model' => 'TF150NL-PR2', 'serial' => '6GH44K2', 'time' => '09:31'],
@@ -299,7 +374,9 @@ function tv_demo(string $view, bool $empty = false): array
             ['model' => 'TF75MR',      'serial' => '2KD32L8', 'time' => '10:51'],
             ['model' => 'TF105WL',     'serial' => '7UV15M1', 'time' => '11:04'],
         ],
-        'sentToday' => $sent,
-        'sentCount' => 8,
+        'sentToday' => $open,
+        'sentCount' => count($open),
+        'doneToday' => $done,
+        'doneCount' => count($done),
     ];
 }

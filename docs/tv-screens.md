@@ -336,8 +336,10 @@ Tidak ada tabel baru. Rak dan kode `U#T#` berasal dari `bom_parts.locator_mp` (`
 | Isi kotak rak 43" | `pick_parts()`, disaring ke rak 27/28/29, yang sudah dicentang dibuang |
 | Qty / pcs | `bom_parts.qty` (masih kosong → tampil `?` di TV 43", dihitung 0 di TV 32") |
 | Status rak di TV 32" | semua part rak itu dicentang = **OK**, sebagian = **PROSES**, belum ada = **BELUM**, rak tidak dipakai engine ini = **–** (tidak dihitung sebagai "rak OK") |
-| Antrian Outstanding | request `leak` lain yang masih `menunggu`, terlama di atas |
-| Sudah Dikirim | `py_sent_at` hari ini, terbaru di atas; angka di header = total hari ini |
+| Antrian Outstanding | request `leak` lain yang masih `menunggu`, terlama di atas — **tanpa saringan tanggal**, jadi request kemarin tetap di daftar; yang bukan dari hari ini diberi tanggal di bawah jamnya dan jamnya kuning (keputusan user 24 Des 2026) |
+| Sudah Dikirim | `py_sent_at` hari ini, **urut jam kirim — yang pertama dikirim = nomor 1** di baris paling atas, sama seperti Antrian Outstanding (keputusan user 23 Des 2026) |
+| Sudah Dikirim vs Selesai | Kiriman **dipecah dua card bersebelahan** (keputusan user 23 Des 2026): masuk **Selesai** kalau `mp_received_at` **dan** `dest_confirmed_at` dua-duanya terisi, selain itu tetap di **Sudah Dikirim**. Jadi card kiri = yang masih harus dikejar, card kanan = hasil hari ini. Angka di tiap header = jumlah baris card itu, bukan total kiriman |
+| Periode dua card itu | **Sudah Dikirim lintas hari** (keputusan user 24 Des 2026): `py_status='dikirim'` dan (`mp_received_at` atau `dest_confirmed_at` masih `NULL`), tanpa filter tanggal — outstanding tidak hilang saat ganti hari. Baris dari hari sebelumnya diberi tanggal di sebelah jam Dikirim dan jamnya kuning, dan jam `Moriawase` / `Packing` yang jatuh di hari berbeda dari jam kirim juga diberi tanggal (kalau sehari, jamnya saja). **Selesai** disaring `DATE(dest_confirmed_at) = CURDATE()`, jadi engine yang dikirim kemarin lalu selesai pagi ini pindah card, bukan hilang |
 
 ### 5.3 File
 

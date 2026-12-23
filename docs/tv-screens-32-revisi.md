@@ -129,19 +129,42 @@ Tinggi kotak mengisi sisa ruang antara bar engine dan panel Sudah Dikirim. Warna
 | Sudah ada part dicentang, belum OK | **PROSES** |
 | Belum ada part dicentang | **BELUM** |
 
-### 3.3 Panel Sudah Dikirim
+### 3.3 Panel Sudah Dikirim dan Selesai
 
-Engine yang sudah dikirim **hari ini**, urut dari yang **paling baru** di atas.
+Engine yang sudah dikirim **hari ini**, urut **jam kirim**: yang pertama dikirim hari ini ada di
+baris paling atas sebagai nomor 1 (lihat bagian 8).
 
-- Tinggi panel 292 px, bingkai 3 px `#A0A0A0`, selebar area kiri.
-- Header 42 px, latar **`#1E8A44`**: `Sudah Dikirim` (24 px bold) di kiri, `{n} unit hari ini` (20 px) di kanan.
+Sejak 23 Des 2026 isinya **dipecah jadi dua card bersebelahan** dengan lebar sama (lihat bagian 8):
+
+| Card | Isi | Periode | Header |
+|---|---|---|---|
+| **Sudah Dikirim** (kiri) | Masih ada jam yang kosong — belum diterima Moriawase, atau belum diterima Packing | **Semua hari**, bukan cuma hari ini | Biru `#1F4E8C` |
+| **Selesai** (kanan) | Jam Moriawase **dan** Packing dua-duanya sudah terisi | **Hari ini**, dihitung dari jam Packing terima | Hijau `#1E8A44` |
+
+Keduanya memakai enam kolom yang sama persis dan penomoran yang sama (1 = paling awal).
+
+**Tanggal hanya muncul kalau harinya beda** — kalau semuanya terjadi di hari yang sama, semua
+kolom jam tampil polos seperti biasa. Aturan yang sama dipakai di ketiga panel layar ini:
+
+| Kolom | Tanggal muncul kalau | Tampilan |
+|---|---|---|
+| `Dikirim` | dikirim **bukan hari ini** | jam berubah kuning `#FFD54A`, tanggal di bawahnya |
+| `Moriawase` | diterima **bukan di hari yang sama dengan jam kirim** | jam tetap putih, tanggal kuning di bawahnya |
+| `Packing` | sama seperti Moriawase | idem |
+| `Jam` di **Antrian Outstanding** | request masuk **bukan hari ini** | jam berubah kuning, tanggal di bawahnya |
+
+Tanggal ditaruh **di bawah jamnya**, 0.62× ukuran jam — bukan di sampingnya, karena kolom-kolom ini
+sempit dan tanggal yang sebaris memaksa jamnya mengecil sampai sulit dibaca dari jauh.
+
+- Tinggi baris card 292 px, bingkai 3 px `#A0A0A0`; lebar area kiri dibagi dua rata, jarak 14 px.
+- Header 42 px: judul (24 px bold) di kiri, `{n} unit hari ini` (20 px) di kanan.
 - Judul kolom 42 px, latar `#1B2A3D`, 17 px bold, garis bawah 2 px `#A0A0A0`.
 - Baris: tinggi 40 px, teks 20 px, garis bawah 1 px `#3A3A3A`.
 - Menampilkan **5 baris**. Jika lebih, area baris bisa di-**scroll**.
 
 | Kolom | Lebar | Judul | Isi & gaya |
 |---|---|---|---|
-| No | 64 px | `No` | Nomor urut 1, 2, 3, … dari atas (1 = paling baru), `#BBBBBB`, rata tengah |
+| No | 64 px | `No` | Nomor urut 1, 2, 3, … dari atas (1 = **yang pertama dikirim hari ini**), `#BBBBBB`, rata tengah |
 | Model | 1.2 fr | `Model` | Bold, putih, rata kiri (padding 16 px) |
 | SN | 1 fr | `SN` | `#DDDDDD`, rata kiri (padding 16 px) |
 | Dikirim | 1 fr | `Dikirim` | Jam dikirim, **bold `#7FD4A0`**, rata tengah |
@@ -264,3 +287,10 @@ Yang berbeda dari tulisan di atas, dan alasannya:
 | Scroll otomatis (bagian 6) | **Bergulir pelan dan menyambung**, 4 detik per baris, hanya kalau barisnya lebih dari yang muat | Tidak ada yang memegang mouse; ganti halaman membuat orang yang sedang membaca kehilangan barisnya |
 | Bagian 5 baris ketiga ("tidak ada engine aktif tapi antrian > 0") | Panel diam di kiri, antrian kanan tetap terisi | Keadaan ini nyata dan sering. TV tidak menebak engine berikutnya: yang tampil hanya engine yang picker buka sendiri di `/leaktest/py`. Lihat `docs/tv-screens.md` 5.1b |
 | Bagian 7 "resolusi pasti" | Dibangun 1366×768 lalu **diskalakan otomatis** ke ukuran layar | Satu halaman yang sama pas di HD maupun Full HD, tidak perlu dipilih sekarang |
+| Riwayat kiriman | **Dua card bersebelahan**, lebar sama: `Sudah Dikirim` (masih ada jam yang kosong) dan `Selesai` (Moriawase + Packing dua-duanya sudah terima) | Permintaan user 23 Des 2026. Satu daftar campur membuat orang harus membaca tiga kolom jam dulu sebelum tahu mana yang masih perlu dikejar. Dipisah, card kiri isinya tinggal pekerjaan yang belum beres dan card kanan jadi hitungan hasil hari ini. Header biru vs hijau mengikuti arti warna yang sudah dipakai kotak rak |
+| Sub-judul `Jam diterima` di bawah `Moriawase` / `Packing` | Hanya tampil kalau card-nya cukup lebar (≥ 600 px) | Di card setengah lebar, tulisan itu memaksa judul kolom mengecil sampai `Moriawase` terpotong. Nama stasiun lebih penting daripada keterangannya |
+| Periode card `Sudah Dikirim` | **Lintas hari**: baris bertahan sampai Moriawase dan Packing dua-duanya terima, berapa hari pun. Header-nya `{n} unit outstanding`, bukan `hari ini` | Permintaan user 24 Des 2026: engine yang belum diterima siapa pun tidak berhenti jadi tanggungan saat lewat tengah malam. Kalau dihapus tiap ganti hari, justru yang paling perlu dikejar yang hilang duluan dari layar |
+| Periode card `Selesai` | Hari ini, dihitung dari `dest_confirmed_at` (jam Packing terima), bukan dari jam kirim | Supaya engine yang dikirim kemarin dan baru selesai pagi ini **pindah** dari card kiri ke card kanan, bukan hilang dari dua-duanya |
+| Tanggal di kolom `Moriawase` / `Packing` | Muncul kalau jam terimanya jatuh di hari yang berbeda dari jam kirim; kalau sehari, jamnya saja | Permintaan user 24 Des 2026. Kalau card-nya lintas hari, `06:30` sendirian bisa terbaca sebagai sore yang sama padahal itu besok paginya. Pembandingnya jam kirim, bukan hari ini, supaya baris itu membaca sama terus — tidak berubah arti besok pagi |
+| Tanggal di kolom `Jam` Antrian Outstanding | Muncul kalau request-nya masuk sebelum hari ini | Antrian memang tidak pernah disaring per tanggal — request yang belum dikerjakan tidak berhenti menunggu saat tengah malam — tapi jamnya saja membuat antrian kemarin terbaca seperti request pagi ini. Permintaan user 24 Des 2026 |
+| Urutan panel Sudah Dikirim | **Yang pertama dikirim = nomor 1**, di baris paling atas (bagian 3.3 di atas sudah ikut diubah) | Permintaan user 23 Des 2026. Nomor 1 jadi berarti sama di kedua panel: di Antrian Outstanding nomor 1 juga yang paling lama menunggu. Kiriman terbaru pindah ke baris bawah, dan kalau barisnya lebih banyak dari yang muat, panel bergulir sendiri sampai ke situ |

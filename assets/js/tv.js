@@ -71,10 +71,55 @@
    * Shrinks one line of text until it fits its box. Engine models run from TF85MLY to
    * TF105WL-PRFMTH2, so a fixed size either overflows the long ones or wastes the short ones.
    */
+  /**
+   * One off-screen span, reused, that reports how wide a piece of text really is in a given font.
+   * It lives outside .tv-stage, so it is measured in the same unscaled pixels as clientWidth.
+   */
+  let gauge = null;
+  function textWidth(el, cs) {
+    if (!gauge) {
+      gauge = document.createElement('span');
+      gauge.style.cssText = 'position:absolute;left:-9999px;top:0;white-space:pre;visibility:hidden';
+      document.body.appendChild(gauge);
+    }
+    const g = gauge.style;
+    g.fontFamily    = cs.fontFamily;
+    g.fontSize      = cs.fontSize;
+    g.fontWeight    = cs.fontWeight;
+    g.fontStyle     = cs.fontStyle;
+    g.letterSpacing = cs.letterSpacing;
+    g.textTransform = cs.textTransform;
+    // A column heading carries a <small> SECOND LINE of its own, which must not be added to the
+    // width; a date tag sits on the SAME line and must be. So a block child is left out and an
+    // inline one counted.
+    const kid = el.firstElementChild;
+    const stacked = kid && getComputedStyle(kid).display !== 'inline'
+      && el.firstChild && el.firstChild.nodeType === 3;
+    gauge.textContent = stacked ? el.firstChild.data : el.textContent;
+    return gauge.getBoundingClientRect().width;
+  }
+
+  /**
+   * Does the text need more room than the box gives it? scrollWidth alone is not enough: a cell
+   * with `overflow: hidden; text-overflow: ellipsis` reports scrollWidth === clientWidth while the
+   * text is being cut to a "...", and a Range over it measures the cut text, not the whole of it.
+   * So the text is measured on its own, away from the box that is hiding half of it.
+   */
+  function tooWide(el) {
+    if (el.scrollWidth > el.clientWidth) return true;
+    const cs = getComputedStyle(el);
+    if (cs.textOverflow !== 'ellipsis') return false;
+    const room = el.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+    // One pixel in hand, the other way round: the browser puts a "..." in as soon as the text is a
+    // tenth of a pixel over, and the gauge and the real cell can round sub-pixels differently. A
+    // serial cut to "9ZY40..." on a wall screen is worth one step down in size.
+    return textWidth(el, cs) > room - 1;
+  }
+
   function fitText(el, max, min) {
     el.style.fontSize = max + 'px';
     let size = max;
-    while (size > min && el.scrollWidth > el.clientWidth) {
+    while (size > min && tooWide(el)) {
       size -= 2;
       el.style.fontSize = size + 'px';
     }

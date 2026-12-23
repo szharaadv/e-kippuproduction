@@ -60,18 +60,31 @@ $demo = in_array($_GET['demo'] ?? '', ['1', 'empty'], true);
           <span id="idle-note">Menunggu request dari packing</span>
         </div>
 
-        <!-- Under the racks and as wide as them (revisi 23 Des 2026): the whole journey of an
-             engine after it left the rack area, so a row missing its Moriawase or Packing time
-             is visible from the floor. -->
-        <section class="tvl tvl-sent">
-          <div class="tvl-head"><b>Sudah Dikirim</b><span id="sent-count">0 unit hari ini</span></div>
-          <div class="tvl-cols">
-            <span>No</span><span>Model</span><span>SN</span><span>Dikirim</span>
-            <span>Moriawase<small>Jam diterima</small></span>
-            <span>Packing<small>Jam diterima</small></span>
-          </div>
-          <div class="tvl-body" id="sent-body"></div>
-        </section>
+        <!-- Under the racks, split in two (23 Des 2026): the same six columns twice. Left, the
+             engines that left the rack area but are not with everybody yet - a row missing its
+             Moriawase or Packing time is what the area still has to chase. Right, the ones every
+             station has taken in, so the day's finished work is visible without reading times. -->
+        <div class="tvc-sent">
+          <section class="tvl tvl-sent" id="sent-panel">
+            <div class="tvl-head"><b>Sudah Dikirim</b><span id="sent-count">0 unit outstanding</span></div>
+            <div class="tvl-cols">
+              <span>No</span><span>Model</span><span>SN</span><span>Dikirim</span>
+              <span>Moriawase<small>Jam diterima</small></span>
+              <span>Packing<small>Jam diterima</small></span>
+            </div>
+            <div class="tvl-body" id="sent-body"></div>
+          </section>
+
+          <section class="tvl tvl-sent tvl-done" id="done-panel">
+            <div class="tvl-head"><b>Selesai</b><span id="done-count">0 unit hari ini</span></div>
+            <div class="tvl-cols">
+              <span>No</span><span>Model</span><span>SN</span><span>Dikirim</span>
+              <span>Moriawase<small>Jam diterima</small></span>
+              <span>Packing<small>Jam diterima</small></span>
+            </div>
+            <div class="tvl-body" id="done-body"></div>
+          </section>
+        </div>
       </div>
 
       <!-- The queue has the right column to itself: it is the one list that keeps growing -->

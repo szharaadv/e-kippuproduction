@@ -34,6 +34,12 @@ RewriteRule ^moriawase/?$ %1moriawase-pack [R=302,L]
 RewriteCond %{REQUEST_URI} ^(.*/)sub-assy/?$
 RewriteRule ^sub-assy/?$ %1subassy [R=302,L]
 
+# TV screens in the rack area, read-only (docs/tv-screens.md). ?demo=1 = dummy data of the design.
+#   /tv/rack   43" parts still to pick in racks 27/28/29
+#   /tv/center 32" summary per rack, outstanding queue, shipped today
+RewriteRule ^tv/rack/?$ pages/tv-rack.php [L,QSA]
+RewriteRule ^tv/center/?$ pages/tv-center.php [L,QSA]
+
 # Activity log for supervisors (read-only)
 RewriteRule ^log/?$ pages/log.php [L,QSA]
 

@@ -1,0 +1,305 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * GET api/tv.php?view=rack|center[&demo=1]
+ * Read-only data for the two TV screens in the rack area (docs/tv-screens.md).
+ *
+ *   view=rack    43" screen: the engine being prepared + the parts still to pick in racks 27/28/29.
+ *   view=center  32" screen: one summary box per rack, the outstanding queue and today's shipments.
+ *   demo=1       the dummy data of the design, so a TV can be hung and aimed before the line runs.
+ *
+ * Nothing here changes data, and no new table was needed: the rack and the U#T# code come from
+ * bom_parts.locator_mp (P04-R28/U3/T1/B) and the progress from request_picks.
+ */
+
+require __DIR__ . '/_lib.php';
+require_method('GET');
+
+// The three racks the TV screens show. Parts in any other rack (R8/R10/R11/R15) and parts without a
+// Moriawase locator are left out on purpose (decision Dec 2026) — the picker still sees them all on
+// the tablet at /leaktest/py/pick, so no part drops out of the workflow.
+const TV_RACKS = [27, 28, 29];
+
+$view = param('view', 'rack');
+if (!in_array($view, ['rack', 'center'], true)) {
+    json_fail('Unknown view. Use view=rack or view=center.');
+}
+
+$demo = (string)param('demo', '');
+if ($demo === '1' || $demo === 'empty') {
+    json_ok(tv_demo($view, $demo === 'empty'));
+}
+
+$pdo = db();
+$current = tv_current_request($pdo);
+$parts   = $current ? pick_parts($pdo, $current) : [];
+
+json_ok($view === 'rack'
+    ? tv_rack_data($pdo, $current, $parts)
+    : tv_center_data($pdo, $current, $parts));
+
+// ---------- the engine the rack area is working on ----------
+
+/**
+ * One engine at a time stands in front of racks 27–29 (decision Dec 2026), so both TVs show the same one:
+ * the Leak Test request Picking Yard has not sent yet that someone is actually picking (newest tick),
+ * or else the one that has waited longest. Null when there is nothing to prepare.
+ */
+/**
+ * The engine the picker chose, by opening its picking list at /leaktest/py/pick (api/pick_list.php
+ * stores the id). Deliberately not a guess from the queue: before anyone picks up a job the rack
+ * area has nothing to prepare, and a TV naming an engine nobody started would send people to the
+ * wrong rack. Once it is sent on to Moriawase Packing the row stops matching and the TV goes quiet.
+ */
+function tv_current_request(PDO $pdo): ?array
+{
+    $id = (int)setting_value($pdo, 'tv_engine_id', '0');
+    if ($id <= 0) {
+        return null;
+    }
+    $st = $pdo->prepare("SELECT * FROM requests WHERE id = ? AND station = 'leak' AND py_status = 'menunggu'");
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+/** How many Leak Test requests are still waiting, so a quiet screen can say why it is quiet. */
+function tv_waiting_count(PDO $pdo): int
+{
+    $st = $pdo->prepare("SELECT COUNT(*) FROM requests WHERE station = 'leak' AND py_status = 'menunggu'");
+    $st->execute();
+    return (int)$st->fetchColumn();
+}
+
+/** Parts of one rack, in walking order (pick_parts already sorted them by rack, box, level, position). */
+function tv_parts_in_rack(array $parts, int $rack): array
+{
+    return array_values(array_filter($parts, fn($p) => $p['place'] && $p['place']['rack'] === $rack));
+}
+
+// ---------- 43" screen: what is still to be picked ----------
+
+function tv_rack_data(PDO $pdo, ?array $r, array $parts): array
+{
+    $racks = [];
+    foreach (TV_RACKS as $no) {
+        // Only what is still to pick: a part disappears from the TV as soon as the picker ticks it.
+        $todo = array_filter(tv_parts_in_rack($parts, $no), fn($p) => !$p['picked']);
+        $racks[] = [
+            'no'    => (string)$no,
+            'items' => array_values(array_map(fn($p) => [
+                'loc'      => 'U' . $p['place']['box'] . 'T' . $p['place']['level'],
+                'partNo'   => $p['parts_code'],
+                'partName' => $p['description'],
+                'qty'      => $p['qty'],                 // null = still to fill in at /bom
+            ], $todo)),
+        ];
+    }
+
+    return [
+        'demo'    => false,
+        'engine'  => $r ? ['model' => $r['item_code'], 'serial' => $r['serial_no']] : null,
+        'timer'   => $r ? prep_timer($pdo, tv_prep_start($pdo, $r)) : null,
+        'waiting' => $r ? 0 : tv_waiting_count($pdo),   // nothing chosen: say how many are queued
+        'racks'   => $racks,
+    ];
+}
+
+/**
+ * Preparing Time starts when the picker opened this engine at /leaktest/py, not when Packing asked
+ * for it: waiting in the queue is not preparing, and the picker would inherit a countdown already
+ * half gone. prep_timer() itself is in api/_lib.php, because the tablet shows the same number.
+ * The fallback keeps an engine chosen before tv_engine_at existed from showing a blank timer.
+ */
+function tv_prep_start(PDO $pdo, array $r): string
+{
+    return tv_engine_since($pdo, (int)$r['id']) ?? $r['requested_at'];
+}
+
+// ---------- 32" screen: summary, queue, shipments ----------
+
+function tv_center_data(PDO $pdo, ?array $r, array $parts): array
+{
+    $racks = [];
+
+    foreach (TV_RACKS as $no) {
+        $here   = tv_parts_in_rack($parts, $no);
+        $picked = count(array_filter($here, fn($p) => $p['picked']));
+        $pcs    = array_sum(array_map(fn($p) => (int)$p['qty'], $here));   // qty not filled in yet counts as 0
+
+        // What is still to pick (revisi 23 Des 2026): the number on the card counts down with every
+        // tick on the tablet, so from across the area the rack says how much work is left in it,
+        // not how big the job was. $pcs stays as the "dari ... pcs" line underneath.
+        $left = array_sum(array_map(
+            fn($p) => (int)$p['qty'],
+            array_filter($here, fn($p) => !$p['picked'])
+        ));
+
+        // Rack status: everything ticked = OK, something ticked = PROSES, nothing yet = BELUM.
+        // A rack this engine needs nothing from shows "–" and is not counted as a finished rack.
+        $status = !$here ? 'kosong' : ($picked === count($here) ? 'ok' : ($picked > 0 ? 'proses' : 'belum'));
+
+        $racks[] = [
+            'no'     => (string)$no,
+            'pcs'    => $pcs,
+            'left'   => $left,
+            'parts'  => count($here),
+            'picked' => $picked,
+            'status' => $status,
+        ];
+    }
+
+    return [
+        'demo'      => false,
+        // One engine stands in front of racks 27-29, so its model and serial go in one bar above them
+        'engine'    => $r ? ['model' => $r['item_code'], 'serial' => $r['serial_no']] : null,
+        'racks'     => $racks,
+        'queue'     => tv_queue($pdo, $r ? (int)$r['id'] : 0),
+        'sentToday' => tv_sent_today($pdo),
+        'sentCount' => tv_sent_count($pdo),
+    ];
+}
+
+/**
+ * Engines already requested and still waiting for the rack area, longest wait first.
+ * The engine on the rack screen is left out — it is being prepared, not queued.
+ */
+function tv_queue(PDO $pdo, int $currentId): array
+{
+    $st = $pdo->prepare('SELECT item_code, serial_no, requested_at
+                         FROM requests
+                         WHERE station = ? AND py_status = ? AND id <> ?
+                         ORDER BY requested_at ASC');
+    $st->execute(['leak', 'menunggu', $currentId]);
+    return array_map(fn($q) => [
+        'model'  => $q['item_code'],
+        'serial' => $q['serial_no'],
+        'time'   => hm($q['requested_at']),
+    ], $st->fetchAll());
+}
+
+/**
+ * Engines Picking Yard sent on today, newest first. Since the revisi of 23 Des 2026 the panel also
+ * carries the two receive times, so the area can see where each engine got stuck after it left the
+ * rack: a row with a time under Dikirim but none under Moriawase has not been taken in yet.
+ * "-" means not received yet, not an error.
+ */
+function tv_sent_today(PDO $pdo): array
+{
+    $st = $pdo->prepare('SELECT item_code, serial_no, py_sent_at, mp_received_at, dest_confirmed_at
+                         FROM requests
+                         WHERE station = ? AND py_status = ? AND DATE(py_sent_at) = CURDATE()
+                         ORDER BY py_sent_at DESC');
+    $st->execute(['leak', 'dikirim']);
+    return array_map(fn($s) => [
+        'model'     => $s['item_code'],
+        'serial'    => $s['serial_no'],
+        'sentAt'    => hm($s['py_sent_at']),
+        'moriawase' => hm($s['mp_received_at']),      // Moriawase Packing took it in
+        'packing'   => hm($s['dest_confirmed_at']),   // Packing took it in (dest of a leak request)
+    ], $st->fetchAll());
+}
+
+function tv_sent_count(PDO $pdo): int
+{
+    $st = $pdo->prepare('SELECT COUNT(*) FROM requests
+                         WHERE station = ? AND py_status = ? AND DATE(py_sent_at) = CURDATE()');
+    $st->execute(['leak', 'dikirim']);
+    return (int)$st->fetchColumn();
+}
+
+// ---------- demo data (?demo=1) ----------
+
+/**
+ * The dummy data of docs/tv-screens.md. The screens draw a "DATA DUMMY" badge whenever demo is true,
+ * so a TV showing made-up numbers can never be mistaken for the real board.
+ * $empty = the "nothing requested" screen (docs/tv-screens-32-revisi.md section 4).
+ */
+function tv_demo(string $view, bool $empty = false): array
+{
+    $p = fn(string $loc, string $no, string $name, int $qty) =>
+        ['loc' => $loc, 'partNo' => $no, 'partName' => $name, 'qty' => $qty];
+
+    if ($view === 'rack') {
+        if ($empty) {
+            return ['demo' => true, 'engine' => null, 'timer' => null, 'waiting' => 0,
+                    'racks' => array_map(fn($n) => ['no' => (string)$n, 'items' => []], TV_RACKS)];
+        }
+        return [
+            'demo'    => true,
+            'engine'  => ['model' => 'TF85MLY', 'serial' => '3RN58S2'],
+            'timer'   => ['seconds' => 300, 'remaining' => '5:00', 'status' => 'normal', 'target' => 5, 'warn' => 120],
+            'waiting' => 0,
+            'racks'  => [
+                ['no' => '27', 'items' => [
+                    $p('U1T1', 'TF-27101-0110', 'Cylinder Head Gasket', 2),
+                    $p('U1T3', 'TF-27104-0220', 'Valve Cover Packing', 1),
+                    $p('U2T2', 'TF-27220-0031', 'Oil Seal Front', 2),
+                    $p('U3T1', 'TF-27311-0450', 'Bracket Assy Fuel Pipe', 1),
+                    $p('U4T4', 'TF-27540-0102', 'Clamp Hose 25mm', 6),
+                ]],
+                ['no' => '28', 'items' => [
+                    $p('U5T1', 'TF-28010-1100', 'Fuel Filter Element', 1),
+                    $p('U5T2', 'TF-28044-0210', 'Injection Pipe No.1', 1),
+                    $p('U4T2', 'TF-28101-3300', 'Air Cleaner Element', 1),
+                    $p('U3T3', 'TF-28330-0075', 'Governor Spring', 2),
+                    $p('U2T4', 'TF-28712-0640', 'Washer Copper 14mm', 11),
+                ]],
+                ['no' => '29', 'items' => [
+                    $p('U1T2', 'TF-29150-0088', 'Starter Motor Bolt', 3),
+                    $p('U1T4', 'TF-29201-0410', 'Harness Clip', 2),
+                    $p('U2T1', 'TF-29330-0520', 'Alternator Belt', 1),
+                    $p('U2T3', 'TF-29418-0160', 'Nut Flange M10', 1),
+                ]],
+            ],
+        ];
+    }
+
+    $sent = [
+        ['model' => 'TF75MLY',  'serial' => '3RN58R9', 'sentAt' => '08:36', 'moriawase' => '08:41', 'packing' => '08:52'],
+        ['model' => 'TF90M-IV', 'serial' => '2KD30X2', 'sentAt' => '08:04', 'moriawase' => '08:10', 'packing' => '08:23'],
+        ['model' => 'TF160R',   'serial' => '5TY91C3', 'sentAt' => '07:46', 'moriawase' => '07:52', 'packing' => ''],
+        ['model' => 'TF85MH',   'serial' => '3RN58Q7', 'sentAt' => '07:22', 'moriawase' => '07:28', 'packing' => '07:40'],
+        ['model' => 'TF70L-IV', 'serial' => '1PQ07A2', 'sentAt' => '07:05', 'moriawase' => '07:11', 'packing' => '07:19'],
+        ['model' => 'TF120MH',  'serial' => '4SD12G1', 'sentAt' => '06:48', 'moriawase' => '06:55', 'packing' => '07:02'],
+    ];
+
+    // Nothing being prepared and nothing queued: the screen shows the empty panel, but today's
+    // shipments stay on it (docs/tv-screens-32-revisi.md section 4.1).
+    if ($empty) {
+        return [
+            'demo'      => true,
+            'engine'    => null,
+            'racks'     => array_map(fn($n) => ['no' => (string)$n, 'pcs' => 0, 'left' => 0, 'parts' => 0, 'picked' => 0, 'status' => 'kosong'], TV_RACKS),
+            'queue'     => [],
+            'sentToday' => $sent,
+            'sentCount' => 8,
+        ];
+    }
+
+    return [
+        'demo'   => true,
+        'engine' => ['model' => 'TF85MLY', 'serial' => '3RN58S2'],
+        'racks' => [
+            ['no' => '27', 'pcs' => 12, 'left' => 0, 'parts' => 5, 'picked' => 5, 'status' => 'ok'],
+            ['no' => '28', 'pcs' => 16, 'left' => 4, 'parts' => 5, 'picked' => 2, 'status' => 'proses'],
+            ['no' => '29', 'pcs' => 6,  'left' => 6, 'parts' => 5, 'picked' => 0, 'status' => 'belum'],
+        ],
+        'queue' => [
+            ['model' => 'TF105ML',     'serial' => '2KD31F5', 'time' => '08:40'],
+            ['model' => 'TF85MR',      'serial' => '3RN58T1', 'time' => '08:52'],
+            ['model' => 'TF70L-IV',    'serial' => '1PQ07B4', 'time' => '09:05'],
+            ['model' => 'TF120MH',     'serial' => '4SD12H8', 'time' => '09:18'],
+            ['model' => 'TF150NL-PR2', 'serial' => '6GH44K2', 'time' => '09:31'],
+            ['model' => 'TF95MH',      'serial' => '3RN59A6', 'time' => '09:44'],
+            ['model' => 'TF65H',       'serial' => '1PQ08C9', 'time' => '09:58'],
+            ['model' => 'TF110ML',     'serial' => '4SD13J3', 'time' => '10:12'],
+            ['model' => 'TF85MLY',     'serial' => '3RN59B4', 'time' => '10:25'],
+            ['model' => 'TF160R',      'serial' => '5TY92D7', 'time' => '10:39'],
+            ['model' => 'TF75MR',      'serial' => '2KD32L8', 'time' => '10:51'],
+            ['model' => 'TF105WL',     'serial' => '7UV15M1', 'time' => '11:04'],
+        ],
+        'sentToday' => $sent,
+        'sentCount' => 8,
+    ];
+}

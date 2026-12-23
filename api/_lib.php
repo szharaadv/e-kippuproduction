@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Not reachable over HTTP (see api/.htaccess).
  */
 
-require __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/db.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -524,6 +524,88 @@ function setting_on(PDO $pdo, string $name): bool
     return (settings_all($pdo)[$name]['value'] ?? '0') === '1';
 }
 
+/** Store one app_settings value, creating the row the first time. */
+function setting_put(PDO $pdo, string $name, string $value): void
+{
+    $pdo->prepare('INSERT INTO app_settings (name, value, updated_at) VALUES (?, ?, NOW())
+                   ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = NOW()')
+        ->execute([$name, $value]);
+}
+
+/**
+ * One value from app_settings that is not an on/off switch (TV countdown: prep_target_min, prep_warn_min).
+ * Returns $default while the row — or the whole table — is missing, so the app keeps working.
+ */
+function setting_value(PDO $pdo, string $name, string $default): string
+{
+    try {
+        $st = $pdo->prepare('SELECT value FROM app_settings WHERE name = ?');
+        $st->execute([$name]);
+        $v = $st->fetchColumn();
+    } catch (PDOException $e) {
+        return $default;   // table missing: migration 2026-12-07-settings.sql has not run
+    }
+    return $v === false || $v === '' ? $default : (string)$v;
+}
+
+// ---------- the engine Picking Yard is preparing, and its Preparing Time ----------
+// Opening a picking list at /leaktest/py (the "Send to …" button on the queue card) is the moment
+// work on that engine starts: the TV screens switch to it and the countdown starts from zero, on
+// the TV and on the tablet at once (docs/tv-screens.md §5.1b). One engine stands in front of racks
+// 27-29 at a time, so the pair of settings below is enough — no column was added to requests.
+
+/**
+ * Remember which engine is being prepared, and since when. Written only when the engine really
+ * changes: the tablet reloads the same picking list while the picker works, and rewriting the row
+ * every time would keep pushing the countdown back to the full target.
+ */
+function tv_engine_set(PDO $pdo, int $id): void
+{
+    if ((int)setting_value($pdo, 'tv_engine_id', '0') === $id) {
+        return;
+    }
+    setting_put($pdo, 'tv_engine_id', (string)$id);
+    setting_put($pdo, 'tv_engine_at', date('Y-m-d H:i:s'));
+}
+
+/** When this engine's picking list was opened, or null when it is not the one being prepared. */
+function tv_engine_since(PDO $pdo, int $id): ?string
+{
+    if ($id <= 0 || (int)setting_value($pdo, 'tv_engine_id', '0') !== $id) {
+        return null;
+    }
+    $at = setting_value($pdo, 'tv_engine_at', '');
+    return $at !== '' ? $at : null;
+}
+
+/**
+ * Preparing Time: the same countdown on the 43" TV and on the picker's tablet, so both show one
+ * number. prep_target_min / prep_warn_min live in app_settings
+ * (docs/migrations/2026-12-22-tv-screens.sql), so the thresholds change without a release.
+ * The screens count the seconds down themselves between polls; `warn` is where they recolour.
+ */
+function prep_timer(PDO $pdo, string $startedAt): array
+{
+    $target = max(1, (int)setting_value($pdo, 'prep_target_min', '5'));
+    $warn   = max(0, (int)setting_value($pdo, 'prep_warn_min', '2'));
+    $left   = $target * 60 - (time() - strtotime($startedAt));
+
+    return [
+        'seconds'   => $left,
+        'remaining' => prep_mmss($left),
+        'status'    => $left <= 0 ? 'late' : ($left <= $warn * 60 ? 'warning' : 'normal'),
+        'target'    => $target,
+        'warn'      => $warn * 60,
+    ];
+}
+
+/** 300 -> "5:00", -32 -> "-0:32" (minutes may go past 59). */
+function prep_mmss(int $s): string
+{
+    $sign = $s < 0 ? '-' : '';
+    $s = abs($s);
+    return $sign . intdiv($s, 60) . ':' . str_pad((string)($s % 60), 2, '0', STR_PAD_LEFT);
+}
 // ---------- admin PIN (set once from /bom, api/admin_pin.php) ----------
 
 const ADMIN_PIN_NOT_SET = 'Admin PIN is not set yet — open Master BOM (/bom) to set it.';

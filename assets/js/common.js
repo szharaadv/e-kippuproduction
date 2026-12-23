@@ -338,6 +338,38 @@
     set(k, v) { try { localStorage.setItem('emw.' + k, v); } catch (e) { /* ignore */ } },
   };
 
+  /* ---------- light / dark ----------
+     The page already opened in the right theme (the script in pages/_layout.php runs before the
+     first paint). Here only the switch is wired: the button flips to the other theme and keeps
+     that choice on this tablet, and while the choice is "auto" the tablet's own setting still
+     wins — a tablet that dims itself in the evening takes the screens with it. */
+  const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function applyTheme() {
+    const pref = store.get('theme', 'auto');
+    const dark = pref === 'dark' || (pref === 'auto' && darkMedia.matches);
+    const root = document.documentElement;
+    root.dataset.theme = dark ? 'dark' : 'light';
+    root.dataset.themePref = pref;
+    const btn = document.getElementById('theme-btn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      btn.title = (dark ? 'Dark mode' : 'Light mode') + (pref === 'auto' ? ' (this device)' : '');
+    }
+  }
+
+  function toggleTheme() {
+    store.set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    applyTheme();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    applyTheme();
+    const btn = document.getElementById('theme-btn');
+    if (btn) btn.addEventListener('click', toggleTheme);
+  });
+  darkMedia.addEventListener('change', applyTheme);
+
   /**
    * Short feedback sound for scans: beep('ok') = one high beep, beep('error') = two low beeps.
    * Lets the operator hear the result without looking at the screen. Off with ?sound=0 (remembered).

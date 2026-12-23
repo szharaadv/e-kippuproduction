@@ -25,16 +25,18 @@ function home_icon(string $name, int $size = 26): string
 }
 
 // Locations in the order of the shop floor.
-// [name, what happens there, icon, colour, soft colour, links: [[route, button label]]]
+// [name, what happens there, icon, colour, links: [[route, button label]]]
 // One link → the whole card is the link. Several links → one button per link (Picking Yard).
+// Only the line colour is given: the soft tint behind the icon is mixed from it in app.css, so
+// the same card works on a light and on a dark page.
 $locations = [
-    ['Leak Test',         'Scan to request parts',                  'scan',  '#C8102E', '#FDECEF', [['leaktest', '']]],
-    ['Picking Yard',      'Send parts to Moriawase & Sub Assy',     'box',   '#B45309', '#FEF3C7', [['leaktest/py', 'Leak Test requests'], ['op1/py', 'OP1 requests']]],
-    ['Moriawase Packing', 'Prepare & send to Packing / Fabrikasi',  'tool',  '#0F766E', '#E6F4F2', [['moriawase-pack', '']]],
-    ['Packing',           'Scan to receive from Moriawase',         'check', '#C8102E', '#FDECEF', [['packing', '']]],
-    ['OP1',               'Scan to request parts',                  'scan',  '#1D4ED8', '#EAF0FE', [['op1', '']]],
-    ['Sub Assy',          'Scan to receive from Picking Yard',      'check', '#1D4ED8', '#EAF0FE', [['subassy', '']]],
-    ['Fabrikasi',         'Scan to request & receive · YTG only',   'scan',  '#6D28D9', '#F1EAFE', [['fabrikasi', '']]],
+    ['Leak Test',         'Scan to request parts',                  'scan',  '#C8102E', [['leaktest', '']]],
+    ['Picking Yard',      'Send parts to Moriawase & Sub Assy',     'box',   '#B45309', [['leaktest/py', 'Leak Test requests'], ['op1/py', 'OP1 requests']]],
+    ['Moriawase Packing', 'Prepare & send to Packing / Fabrikasi',  'tool',  '#0F766E', [['moriawase-pack', '']]],
+    ['Packing',           'Scan to receive from Moriawase',         'check', '#C8102E', [['packing', '']]],
+    ['OP1',               'Scan to request parts',                  'scan',  '#1D4ED8', [['op1', '']]],
+    ['Sub Assy',          'Scan to receive from Picking Yard',      'check', '#1D4ED8', [['subassy', '']]],
+    ['Fabrikasi',         'Scan to request & receive · YTG only',   'scan',  '#6D28D9', [['fabrikasi', '']]],
 ];
 
 page_start('Choose location', [], 'neutral');
@@ -60,11 +62,11 @@ page_start('Choose location', [], 'neutral');
   </section>
 
   <div class="loc-grid">
-    <?php foreach ($locations as [$name, $what, $icon, $color, $soft, $links]): ?>
+    <?php foreach ($locations as [$name, $what, $icon, $color, $links]): ?>
       <?php $routes = implode(' ', array_column($links, 0)); ?>
       <?php if (count($links) === 1): ?>
         <a class="loc" href="<?= e($APP_BASE . '/' . $links[0][0]) ?>" data-routes="<?= e($routes) ?>"
-           style="--lc: <?= $color ?>; --lc-soft: <?= $soft ?>;">
+           style="--lc: <?= $color ?>;">
           <span class="loc-last">Last used here</span>
           <span class="loc-icon"><?= home_icon($icon) ?></span>
           <span class="loc-name"><?= e($name) ?></span>
@@ -75,7 +77,7 @@ page_start('Choose location', [], 'neutral');
           </span>
         </a>
       <?php else: ?>
-        <div class="loc loc-multi" data-routes="<?= e($routes) ?>" style="--lc: <?= $color ?>; --lc-soft: <?= $soft ?>;">
+        <div class="loc loc-multi" data-routes="<?= e($routes) ?>" style="--lc: <?= $color ?>;">
           <span class="loc-last">Last used here</span>
           <span class="loc-icon"><?= home_icon($icon) ?></span>
           <span class="loc-name"><?= e($name) ?></span>

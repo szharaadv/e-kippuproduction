@@ -16,4 +16,4 @@ if (!$r || !needs_picking($r)) {
     json_fail('Picking list not found for this request.');
 }
 
-json_ok(['request' => format_request($r), 'parts' => pick_parts($pdo, $r)]);
+json_ok(['request' => format_request($r) + ['prep_timer' => prep_timer($pdo, $r)], 'parts' => pick_parts($pdo, $r)]);

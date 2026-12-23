@@ -500,8 +500,46 @@
   document.addEventListener('visibilitychange', keepAwake);
   keepAwake();
 
+  // ---------- Preparing Time (Leak Test requests at Picking Yard) ----------
+  // The server says how many seconds have passed since the request appeared; the screen counts on from there.
+  // One request at a time: only the first in the queue runs, the others wait (grey) until it is sent.
+  // Green → amber in the last minute → red and counting up when over. Sent: the time it took.
+  const PREP_WARN = 60;
+  const mmss = (s) => {
+    const h = Math.floor(s / 3600);
+    const m = Math.floor(s / 60) % 60;
+    return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60);
+  };
+  function prepState(t, at) {
+    if (t.state === 'blocked') return ['idle', 'BOM not complete', '–'];
+    if (t.state === 'queued') return ['idle', t.queue === 1 ? 'Next in line' : 'In line · ' + t.queue + ' before', mmss(t.limit)];
+    const running = t.state === 'running';
+    const used = t.elapsed + (running ? Math.max(0, Math.floor((Date.now() - at) / 1000)) : 0);
+    const left = t.limit - used;
+    if (!running) return [left < 0 ? 'over' : 'ok', 'Prepared in', mmss(used)];
+    if (left < 0) return ['over', 'Over time', '+' + mmss(-left)];
+    return [left <= PREP_WARN ? 'warn' : 'ok', 'Preparing Time', mmss(left)];
+  }
+  /** HTML of the timer block; t = request.prep_timer, at = Date.now() when it was loaded. Keeps itself up to date. */
+  function prepTimer(t, at) {
+    if (!t) return '';
+    const [state, label, text] = prepState(t, at);
+    return '<div class="prep-timer" role="timer" data-state="' + state + '"' +
+      (t.state === 'running' ? ' data-running data-limit="' + t.limit + '" data-elapsed="' + t.elapsed + '" data-at="' + at + '"' : '') +
+      '><span>' + label + '</span><b>' + text + '</b></div>';
+  }
+  setInterval(() => {
+    document.querySelectorAll('.prep-timer[data-running]').forEach((el) => {
+      const d = el.dataset;
+      const [state, label, text] = prepState({ state: 'running', limit: +d.limit, elapsed: +d.elapsed }, +d.at);
+      if (d.state !== state) d.state = state;
+      if (el.firstChild.textContent !== label) el.firstChild.textContent = label;
+      if (el.lastChild.textContent !== text) el.lastChild.textContent = text;
+    });
+  }, 250);
+
   window.App = {
-    base, esc, api, ApiError, poll, flash, toast, successPop, busy, icon, store, tiles, tabTiles, newestBy, when, act, isBusy, beep, newWork, titleCount, scannerStatus,
+    base, esc, api, ApiError, poll, flash, toast, successPop, busy, icon, store, tiles, tabTiles, newestBy, when, act, isBusy, prepTimer, beep, newWork, titleCount, scannerStatus,
     operator: document.body.dataset.operator || null,
   };
 })();

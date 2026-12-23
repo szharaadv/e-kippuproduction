@@ -46,7 +46,7 @@ function render_receive(string $dest): void
     <?php scanner_chip() ?>
     <form class="scan-row" id="scan-form" autocomplete="off">
       <div class="scan-field">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6E6E76" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"></path></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"></path></svg>
         <input id="scan-input" type="text" placeholder="Scan barcode…" autofocus spellcheck="false" autocapitalize="characters" enterkeyhint="done">
       </div>
       <button type="submit" class="btn btn-primary" id="scan-btn">Confirm</button>

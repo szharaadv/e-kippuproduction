@@ -69,6 +69,7 @@ function page_start(string $title, array $flow, string $line = 'neutral', ?strin
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('assets/css/app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('assets/css/dark.css')) ?>">
 </head>
 <body class="line-<?= e($line) ?><?= $route === '' ? ' page-home' : '' ?>"
       data-route="<?= e($route) ?>"

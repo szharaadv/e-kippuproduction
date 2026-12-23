@@ -47,7 +47,7 @@ echo json_encode([
     'display'          => 'fullscreen',
     'display_override' => ['fullscreen', 'standalone'],
     'orientation'      => 'any',          // follow the tablet: portrait or landscape
-    'background_color' => '#F7F7F8',
+    'background_color' => '#0B0B0D',
     'theme_color'      => $theme,
     'icons'            => [
         ['src' => "$base/assets/icons/$line-192.png", 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],

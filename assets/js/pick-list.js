@@ -1,7 +1,7 @@
 /* /leaktest/py/pick — tick every BOM part, then Confirm Send. /moriawase-pack/parts — same list, read-only */
 (function () {
   'use strict';
-  const { api, esc, toast, poll, successPop } = App;
+  const { api, esc, toast, poll, successPop, prepTimer } = App;
 
   document.body.classList.add('page-pick');     // fixed layout: only the rack map scrolls (app.css)
 
@@ -116,12 +116,15 @@
 
     $('head').hidden = false;
     $('head').innerHTML =
+      '<div class="pick-info">' +
       '<div class="kv-big"><span class="kv-label">Item Code</span><span class="pcard-item">' + esc(r.item_code) + '</span></div>' +
       '<div class="kv-big"><span class="kv-label">S/N</span><span class="pcard-item">' + esc(r.serial_no) + '</span></div>' +
       '<div class="kv-big"><span class="kv-label">Send to</span><span class="pick-dest">' + esc(r.dest_label) + '</span></div>' +
       '<div class="pick-progress"><span><b>' + (viewOnly ? total : done + ' / ' + total) + '</b> ' + (viewOnly ? 'parts' : 'picked') +
         (sent ? ' · sent ' + esc(r.py_sent_time) : '') + '</span>' +
-        (viewOnly ? '' : '<div class="pick-meter"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>') + '</div>';
+        (viewOnly ? '' : '<div class="pick-meter"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div>') + '</div>' +
+      '</div>' +
+      prepTimer(r.prep_timer, data.at);
 
     // Keep keyboard focus on the same part across re-renders
     const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.part : null;
@@ -164,6 +167,7 @@
     }
     if (before !== edits || saving.size) return;
     data = res.data;
+    data.at = Date.now();
     render();
   }
 

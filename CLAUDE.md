@@ -22,6 +22,7 @@ pages/                  home.php (/ = pilih lokasi), leaktest.php, op1.php, fabr
                         moriawase.php, sub-assy.php, packing.php, fabrikasi-receive.php (shared _receive.php), log.php, admin.php,
                         bom.php (/bom: Master BOM, isi Locator Moriawase / qty yang kosong)
 assets/css/app.css      design tokens + komponen (SPEC §7)
+assets/css/dark.css     dark mode: hanya warna, dimuat setelah app.css
 assets/js/              satu file per layar + common.js (fetch, polling, toast)
 .htaccess               rewrite / (home); /leaktest → /leaktest/py → /moriawase-pack → /packing; /op1 → /op1/py → /subassy;
                         /fabrikasi → /moriawase-pack → /fabrikasi/receive; /log; /bom; /admin

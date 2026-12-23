@@ -759,6 +759,63 @@ function pick_parts(PDO $pdo, array $r): array
     return $parts;
 }
 
+/** Preparing Time: how long Picking Yard has for one Leak Test request, in seconds (5:00). Going over is shown, not blocked. */
+const PREP_LIMIT_SECONDS = 300;
+
+/**
+ * Preparing Time is a queue: Picking Yard has one tablet and prepares one request at a time, so only one timer runs.
+ * The oldest waiting Leak Test request runs; the next one starts when a request is sent. Requests that cannot be sent
+ * yet (no BOM, or a BOM qty still empty) are skipped, otherwise they would hold up the queue forever.
+ * Returns [waiting request id => place in the queue: 0 = running, 1 = next, …; null = BOM not complete].
+ */
+function prep_queue(PDO $pdo): array
+{
+    $waiting = $pdo->query("SELECT id, item_code FROM requests WHERE station = 'leak' AND py_status = 'menunggu'
+                            ORDER BY requested_at, id")->fetchAll();
+    $bom = $pdo->prepare('SELECT COUNT(*) > 0 AND SUM(qty IS NULL) = 0 FROM bom_parts WHERE item_code = ?');
+    $ready = [];
+    $queue = [];
+    $place = 0;
+    foreach ($waiting as $w) {
+        $m = $w['item_code'];
+        if (!isset($ready[$m])) {
+            $bom->execute([$m]);
+            $ready[$m] = (bool)$bom->fetchColumn();
+        }
+        $queue[(int)$w['id']] = $ready[$m] ? $place++ : null;
+    }
+    return $queue;
+}
+
+/**
+ * Preparing Time of a Leak Test request: {limit, state, elapsed, queue}, null for the other stations.
+ * state: running | queued (queue = requests before it) | blocked (BOM not complete) | done (sent; elapsed = time used).
+ * It starts when the request appears at Picking Yard (requested_at) or, if another one was still being prepared,
+ * when that one was sent. Seconds are counted here, not by the tablet.
+ */
+function prep_timer(PDO $pdo, array $r): ?array
+{
+    if (!needs_picking($r)) {
+        return null;
+    }
+    $t = ['limit' => PREP_LIMIT_SECONDS, 'state' => 'done', 'elapsed' => 0, 'queue' => 0];
+    $sent = $r['py_status'] !== 'menunggu';
+    if (!$sent) {
+        $place = prep_queue($pdo)[(int)$r['id']] ?? null;
+        if ($place !== 0) {
+            return ['state' => $place === null ? 'blocked' : 'queued', 'queue' => (int)$place] + $t;
+        }
+        $t['state'] = 'running';
+    }
+    $end = $sent ? $r['py_sent_at'] : date('Y-m-d H:i:s');
+    $st = $pdo->prepare("SELECT MAX(py_sent_at) FROM requests
+                         WHERE station = 'leak' AND py_status = 'dikirim' AND id <> ? AND py_sent_at BETWEEN ? AND ?");
+    $st->execute([$r['id'], $r['requested_at'], $end]);
+    $start = $st->fetchColumn() ?: $r['requested_at'];
+    $t['elapsed'] = max(0, strtotime((string)$end) - strtotime($start));
+    return $t;
+}
+
 function no_bom_message(array $r): string
 {
     return "BOM not found for model {$r['item_code']} — it cannot be sent until the BOM is imported.";
